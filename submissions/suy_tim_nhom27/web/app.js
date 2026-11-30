@@ -10500,7 +10500,7 @@
       '<div class="tabs-bar" role="tablist" aria-label="Quản lý tài khoản">' +
         tab('accounts', 'Danh sách tài khoản') +
         tab('reset-requests', 'Yêu cầu cấp lại mật khẩu' + (pwPending > 0 ? ' <span class="tab-badge" data-pw-reset-badge="true">' + esc(pwPending) + '</span>' : '')) +
-        (hasPermission('permissions.manage') ? tab('permissions', 'Phân quyền theo vai trò') : '') +
+        // Role-permission matrix tab hidden on request; #/admin/permissions still opens it directly.
       '</div>'
     );
   }
