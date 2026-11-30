@@ -10461,7 +10461,13 @@
     const list = menu.querySelector('.row-menu__list');
     if (!trigger || !list) return;
     const r = trigger.getBoundingClientRect();
+    list.style.left = 'auto';
     list.style.right = Math.max(8, global.innerWidth - r.right) + 'px';
+    // Card layout puts the trigger at the left edge: open to the right instead of off-screen.
+    if (r.right - list.offsetWidth < 8) {
+      list.style.right = 'auto';
+      list.style.left = Math.max(8, r.left) + 'px';
+    }
     list.style.top = (r.bottom + 4) + 'px';
     const h = list.offsetHeight;
     if (r.bottom + 4 + h > global.innerHeight - 8) list.style.top = Math.max(8, r.top - 4 - h) + 'px';
