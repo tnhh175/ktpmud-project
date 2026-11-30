@@ -4257,6 +4257,15 @@
     return Boolean(state.user && state.user.role === 'doctor' && hasPermission('patients.update'));
   }
 
+  function doctorBulkEligible(pt, ps) {
+    return (pt.recordStatus || 'active') === (ps.archived ? 'archived' : 'active');
+  }
+
+  function doctorPatientSelection(ps) {
+    const sel = ps.selected || {};
+    return (ps.items || []).filter(function (it) { return sel[it.patient.id] && doctorBulkEligible(it.patient, ps); });
+  }
+
   function renderPatients() {
     const ps = state.patients;
     const filterBtns = [
@@ -4269,11 +4278,14 @@
     }).join('') + (canDoctorArchive()
       ? '<button type="button" class="filter-pill' + (ps.archived ? ' is-active' : '') + '" data-patient-archived="1">Đã lưu trữ</button>'
       : '');
-    const canSelect = canDoctorArchive();
+    const canSelect = canDoctorArchive() && Boolean(ps.selectMode);
     const sel = ps.selected || {};
-    const selCount = canSelect ? ps.items.filter(function (it) { return sel[it.patient.id]; }).length : 0;
+    const docEligible = function (pt) { return doctorBulkEligible(pt, ps); };
+    const selCount = canSelect ? doctorPatientSelection(ps).length : 0;
+    const eligibleCount = canSelect ? ps.items.filter(function (it) { return docEligible(it.patient); }).length : 0;
+    const docTitle = 'Hồ sơ đang bị khóa, liên hệ Quản trị viên';
     const checkCell = function (pt) {
-      return canSelect ? '<td class="cell-check"><input type="checkbox" data-doc-pat-select="' + esc(pt.id) + '" aria-label="Chọn hồ sơ ' + esc(pt.patientCode) + '"' + (sel[pt.id] ? ' checked' : '') + '></td>' : '';
+      return canSelect ? '<td class="cell-check">' + renderSelectBox('data-doc-pat-select', pt, sel[pt.id], docEligible(pt), docTitle) + '</td>' : '';
     };
 
     let listHtml = '';
@@ -4306,7 +4318,7 @@
         const isLocked = pt.recordStatus === 'locked';
         const isArchived = pt.recordStatus === 'archived';
         return (
-          '<tr' + (sel[pt.id] ? ' class="is-selected"' : '') + '>' + checkCell(pt) +
+          '<tr' + (canSelect && sel[pt.id] && docEligible(pt) ? ' class="is-selected"' : '') + '>' + checkCell(pt) +
             '<td><div class="cell-primary mono">' + esc(pt.patientCode) + (isLocked || isArchived ? ' ' + formatRecordStatusBadge(pt.recordStatus, true) : '') + '</div><div class="cell-sub">' + esc(pt.fullName) + '</div></td>' +
             '<td><div class="mono">' + esc(pt.cccd || '—') + '</div><div class="cell-sub">' + (pt.externalPatientCode ? renderHisCodeInline(pt.externalPatientCode, 'HIS: ') : '') + '</div></td>' +
             '<td><div>' + esc(formatSex(pt.sex)) + '</div><div class="cell-sub">' + esc(formatBirthPrecision(pt)) + '</div></td>' +
@@ -4323,9 +4335,9 @@
         const isArchived = pt.recordStatus === 'archived';
         const head = '<div><div class="cell-primary mono">' + esc(pt.patientCode) + (isLocked || isArchived ? ' ' + formatRecordStatusBadge(pt.recordStatus, true) : '') + '</div><div class="cell-sub">' + esc(pt.fullName) + '</div></div>';
         return (
-          '<article class="record-card' + (sel[pt.id] ? ' is-selected' : '') + '">' +
+          '<article class="record-card' + (canSelect && sel[pt.id] && docEligible(pt) ? ' is-selected' : '') + '">' +
             '<div class="record-card__top">' +
-              (canSelect ? '<label class="record-card__check"><input type="checkbox" data-doc-pat-select="' + esc(pt.id) + '" aria-label="Chọn hồ sơ ' + esc(pt.patientCode) + '"' + (sel[pt.id] ? ' checked' : '') + '>' + head + '</label>' : head) +
+              (canSelect ? '<label class="record-card__check">' + renderSelectBox('data-doc-pat-select', pt, sel[pt.id], docEligible(pt), docTitle) + head + '</label>' : head) +
               formatVisitStatusBadge(it.latestVisitStatus, it.latestVisitId, true) +
             '</div>' +
             '<div class="record-card__meta">' +
@@ -4338,17 +4350,18 @@
         );
       }).join('');
 
-      const allOn = selCount > 0 && selCount === ps.items.length;
+      const allOn = selCount > 0 && selCount === eligibleCount;
       listHtml =
-        (selCount ? '<div class="bulk-bar" role="region" aria-label="Thao tác hàng loạt"><span class="bulk-bar__count">Đã chọn <strong>' + selCount + '</strong> hồ sơ</span><div class="bulk-bar__actions">' +
-          (ps.archived
-            ? '<button type="button" class="btn btn--primary btn--sm" data-doc-pat-bulk="active">' + ICONS.refresh + ' Hủy lưu trữ</button>'
-            : '<button type="button" class="btn btn--danger-outline btn--sm" data-doc-pat-bulk="archived">Lưu trữ</button>') +
-          '<button type="button" class="btn btn--ghost btn--sm" data-action="clear-doc-pat-selection">Bỏ chọn</button></div></div>' : '') +
-        (canSelect ? '<label class="bulk-select-all mobile-only"><input type="checkbox" data-doc-pat-select-all="1"' + (allOn ? ' checked' : '') + '> Chọn tất cả</label>' : '') +
+        (canDoctorArchive()
+          ? (canSelect
+              ? renderBulkModeBar(ps.archived ? 'doctor-active' : 'archived', selCount, 'submit-doc-pat-bulk', 'clear-doc-pat-selection')
+              : '<div class="bulk-launch" role="group" aria-label="Thao tác nhiều hồ sơ"><button type="button" class="btn btn--secondary btn--sm" data-doc-pat-mode="1">' +
+                  (ps.archived ? ICONS.refresh + ' Hủy lưu trữ nhiều hồ sơ' : 'Lưu trữ nhiều hồ sơ') + '</button></div>')
+          : '') +
+        (canSelect ? '<label class="bulk-select-all mobile-only"><input type="checkbox" data-doc-pat-select-all="1"' + (allOn ? ' checked' : '') + (eligibleCount ? '' : ' disabled') + '> Chọn tất cả</label>' : '') +
         '<div class="card">' +
           '<div class="table-wrap"><table class="data-table"><thead><tr>' +
-          (canSelect ? '<th class="cell-check"><input type="checkbox" data-doc-pat-select-all="1" aria-label="Chọn tất cả hồ sơ"' + (allOn ? ' checked' : '') + '></th>' : '') +
+          (canSelect ? '<th class="cell-check"><input type="checkbox" data-doc-pat-select-all="1" aria-label="Chọn tất cả hồ sơ"' + (allOn ? ' checked' : '') + (eligibleCount ? '' : ' disabled') + '></th>' : '') +
           '<th>Mã hồ sơ &amp; Tên</th><th>CCCD / Mã HIS</th><th>Giới tính &amp; Ngày sinh</th><th>Lượt khám gần nhất</th><th>Trạng thái</th><th style="text-align:right;">Thao tác</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
         '</div>' +
         '<div class="mobile-cards">' + cards + '</div>';
@@ -10734,23 +10747,51 @@
      (Strictly administrative metadata — zero clinical or M1-M4 columns)
      ------------------------------------------------------------------------ */
   // Bulk archive / restore bar (shown once at least one record is ticked).
+  // Chế độ chọn nhiều hồ sơ: ô chọn chỉ hiện sau khi bấm "Lưu trữ / Khóa / Khôi phục nhiều hồ sơ".
+  const BULK_MODES = {
+    archived: { verb: 'lưu trữ', confirm: 'Lưu trữ', cls: 'btn--danger' },
+    locked: { verb: 'khóa', confirm: 'Khóa', cls: 'btn--primary' },
+    active: { verb: 'khôi phục / mở khóa', confirm: 'Khôi phục', cls: 'btn--primary' },
+    'doctor-active': { verb: 'hủy lưu trữ', confirm: 'Hủy lưu trữ', cls: 'btn--primary' }
+  };
+
+  function renderBulkModeBar(modeKey, count, confirmAction, cancelAction) {
+    const md = BULK_MODES[modeKey];
+    return '<div class="bulk-bar bulk-bar--mode" role="region" aria-label="Chọn nhiều hồ sơ">' +
+      '<span class="bulk-bar__count">Tích chọn hồ sơ cần <strong>' + esc(md.verb) + '</strong> · đã chọn <strong>' + count + '</strong></span>' +
+      '<div class="bulk-bar__actions">' +
+        '<button type="button" class="btn ' + md.cls + ' btn--sm" data-action="' + confirmAction + '"' + (count ? '' : ' disabled') + '>' + esc(md.confirm) + (count ? ' ' + count + ' hồ sơ' : '') + '</button>' +
+        '<button type="button" class="btn btn--ghost btn--sm" data-action="' + cancelAction + '">Hủy</button>' +
+      '</div></div>';
+  }
+
+  function renderSelectBox(attr, p, checked, eligible, title) {
+    return '<input type="checkbox" ' + attr + '="' + esc(p.id) + '" aria-label="Chọn hồ sơ ' + esc(p.patientCode) + '"' +
+      (checked && eligible ? ' checked' : '') + (eligible ? '' : ' disabled title="' + esc(title) + '"') + '>';
+  }
+
+  function adminBulkEligible(p, mode) {
+    const st = p.recordStatus || 'active';
+    if (mode === 'archived') return st !== 'archived';
+    if (mode === 'locked') return st === 'active';
+    if (mode === 'active') return st !== 'active';
+    return false;
+  }
+
   function adminPatientSelection(ap) {
     const sel = ap.selected || {};
-    return (ap.items || []).filter(function (p) { return sel[p.id]; });
+    return (ap.items || []).filter(function (p) { return sel[p.id] && adminBulkEligible(p, ap.selectMode); });
   }
 
   function renderAdminPatientBulkBar(ap) {
-    const picked = adminPatientSelection(ap);
-    if (!picked.length) return '';
-    const canArchive = picked.some(function (p) { return (p.recordStatus || 'active') !== 'archived'; });
-    const canRestore = picked.some(function (p) { return p.recordStatus === 'archived'; });
-    return '<div class="bulk-bar" role="region" aria-label="Thao tác hàng loạt">' +
-      '<span class="bulk-bar__count">Đã chọn <strong>' + picked.length + '</strong> hồ sơ</span>' +
-      '<div class="bulk-bar__actions">' +
-        '<button type="button" class="btn btn--danger-outline btn--sm" data-admin-pat-bulk="archived"' + (canArchive ? '' : ' disabled title="Các hồ sơ đã chọn đều đã lưu trữ"') + '>Lưu trữ</button>' +
-        '<button type="button" class="btn btn--primary btn--sm" data-admin-pat-bulk="active"' + (canRestore ? '' : ' disabled title="Chưa chọn hồ sơ đã lưu trữ nào"') + '>' + ICONS.refresh + ' Hủy lưu trữ</button>' +
-        '<button type="button" class="btn btn--ghost btn--sm" data-action="clear-admin-pat-selection">Bỏ chọn</button>' +
-      '</div></div>';
+    if (!ap.selectMode) {
+      return '<div class="bulk-launch" role="group" aria-label="Thao tác nhiều hồ sơ">' +
+        '<button type="button" class="btn btn--secondary btn--sm" data-admin-pat-mode="archived">Lưu trữ nhiều hồ sơ</button>' +
+        '<button type="button" class="btn btn--secondary btn--sm" data-admin-pat-mode="locked">Khóa nhiều hồ sơ</button>' +
+        '<button type="button" class="btn btn--secondary btn--sm" data-admin-pat-mode="active">' + ICONS.refresh + ' Khôi phục / mở khóa nhiều</button>' +
+      '</div>';
+    }
+    return renderBulkModeBar(ap.selectMode, adminPatientSelection(ap).length, 'submit-admin-pat-bulk', 'clear-admin-pat-selection');
   }
 
   // Lọc hồ sơ theo khoảng thời gian (ngày tạo hồ sơ hoặc ngày khám), tính theo ngày giờ Việt Nam.
@@ -10858,15 +10899,19 @@
         };
 
         const selected = ap.selected || {};
-        const selCount = ap.items.filter(function (p) { return selected[p.id]; }).length;
-        const allOnPage = selCount > 0 && selCount === ap.items.length;
+        const selMode = ap.selectMode || null;
+        const eligibleItems = selMode ? ap.items.filter(function (p) { return adminBulkEligible(p, selMode); }) : [];
+        const selCount = adminPatientSelection(ap).length;
+        const allOnPage = selCount > 0 && selCount === eligibleItems.length;
+        const notEligibleTitle = 'Hồ sơ không áp dụng được thao tác này';
+        const isSel = function (p) { return Boolean(selMode && selected[p.id] && adminBulkEligible(p, selMode)); };
         const rows = ap.items.map(function (p) {
           const pendHtml = p.pendingRequestCount > 0
             ? '<button type="button" class="badge badge--warn badge--link badge--xs" data-admin-patients-tab="requests">' + esc(p.pendingRequestCount) + ' chờ duyệt</button>'
             : '<span class="cell-sub">—</span>';
           return (
-            '<tr data-admin-patient-id="' + esc(p.id) + '" data-admin-patient-status="' + esc(p.recordStatus) + '"' + (selected[p.id] ? ' class="is-selected"' : '') + '>' +
-              '<td class="cell-check"><input type="checkbox" data-admin-pat-select="' + esc(p.id) + '" aria-label="Chọn hồ sơ ' + esc(p.patientCode) + '"' + (selected[p.id] ? ' checked' : '') + '></td>' +
+            '<tr data-admin-patient-id="' + esc(p.id) + '" data-admin-patient-status="' + esc(p.recordStatus) + '"' + (isSel(p) ? ' class="is-selected"' : '') + '>' +
+              (selMode ? '<td class="cell-check">' + renderSelectBox('data-admin-pat-select', p, selected[p.id], adminBulkEligible(p, selMode), notEligibleTitle) + '</td>' : '') +
               '<td><div class="cell-primary mono">' + esc(p.patientCode) + '</div><div class="cell-sub">' + esc(p.fullName) + '</div></td>' +
               '<td><div>' + esc(formatSex(p.sex)) + '</div><div class="cell-sub">' + esc(formatBirthPrecision(p)) + '</div></td>' +
               '<td><div>' + (p.externalPatientCode ? renderHisCodeInline(p.externalPatientCode, '') : '<span class="mono">—</span>') + '</div>' + (p.cccd ? '<div class="cell-sub mono">CCCD: ' + esc(p.cccd) + '</div>' : '') + '</td>' +
@@ -10880,10 +10925,12 @@
 
         const cards = ap.items.map(function (p) {
           return (
-            '<article class="record-card' + (selected[p.id] ? ' is-selected' : '') + '" data-admin-patient-card-id="' + esc(p.id) + '">' +
+            '<article class="record-card' + (isSel(p) ? ' is-selected' : '') + '" data-admin-patient-card-id="' + esc(p.id) + '">' +
               '<div class="record-card__top">' +
-                '<label class="record-card__check"><input type="checkbox" data-admin-pat-select="' + esc(p.id) + '" aria-label="Chọn hồ sơ ' + esc(p.patientCode) + '"' + (selected[p.id] ? ' checked' : '') + '>' +
-                '<div><div class="cell-primary mono">' + esc(p.patientCode) + '</div><div class="cell-sub">' + esc(p.fullName) + '</div></div></label>' +
+                (selMode
+                  ? '<label class="record-card__check">' + renderSelectBox('data-admin-pat-select', p, selected[p.id], adminBulkEligible(p, selMode), notEligibleTitle) +
+                    '<div><div class="cell-primary mono">' + esc(p.patientCode) + '</div><div class="cell-sub">' + esc(p.fullName) + '</div></div></label>'
+                  : '<div><div class="cell-primary mono">' + esc(p.patientCode) + '</div><div class="cell-sub">' + esc(p.fullName) + '</div></div>') +
                 formatRecordStatusBadge(p.recordStatus, true) +
               '</div>' +
               '<div class="record-card__meta">' +
@@ -10904,9 +10951,9 @@
 
         listHtml =
           renderAdminPatientBulkBar(ap) +
-          '<label class="bulk-select-all mobile-only"><input type="checkbox" data-admin-pat-select-all="1"' + (allOnPage ? ' checked' : '') + '> Chọn tất cả trên trang</label>' +
+          (selMode ? '<label class="bulk-select-all mobile-only"><input type="checkbox" data-admin-pat-select-all="1"' + (allOnPage ? ' checked' : '') + (eligibleItems.length ? '' : ' disabled') + '> Chọn tất cả trên trang</label>' : '') +
           '<div class="card"><div class="table-wrap"><table class="data-table" data-admin-patients-table="true"><thead><tr>' +
-          '<th class="cell-check"><input type="checkbox" data-admin-pat-select-all="1" aria-label="Chọn tất cả hồ sơ trên trang"' + (allOnPage ? ' checked' : '') + '></th><th>Mã BN &amp; Họ tên</th><th>Giới tính &amp; Ngày sinh</th><th>Mã HIS / CCCD</th><th>Trạng thái hồ sơ</th><th>Lượt khám</th><th>Yêu cầu chờ</th><th style="text-align:right;">Thao tác</th></tr></thead><tbody>' + rows + '</tbody></table></div></div>' +
+          (selMode ? '<th class="cell-check"><input type="checkbox" data-admin-pat-select-all="1" aria-label="Chọn tất cả hồ sơ trên trang"' + (allOnPage ? ' checked' : '') + (eligibleItems.length ? '' : ' disabled') + '></th>' : '') + '<th>Mã BN &amp; Họ tên</th><th>Giới tính &amp; Ngày sinh</th><th>Mã HIS / CCCD</th><th>Trạng thái hồ sơ</th><th>Lượt khám</th><th>Yêu cầu chờ</th><th style="text-align:right;">Thao tác</th></tr></thead><tbody>' + rows + '</tbody></table></div></div>' +
           '<div class="mobile-cards">' + cards + '</div>' +
           pagerHtml;
       }
@@ -11925,28 +11972,32 @@
 
     if (m.type === 'admin-patient-bulk-status') {
       const archiving = m.targetStatus === 'archived';
+      const locking = m.targetStatus === 'locked';
+      const verbTitle = archiving ? 'Lưu trữ ' : (locking ? 'Khóa ' : (m.doctor ? 'Hủy lưu trữ ' : 'Khôi phục '));
       const list = m.patients.map(function (p) {
-        return '<li><span class="mono">' + esc(p.patientCode) + '</span> · ' + esc(p.fullName) + '</li>';
+        return '<li><span class="mono">' + esc(p.patientCode) + '</span> · ' + esc(p.fullName) + (p.recordStatus && p.recordStatus !== 'active' ? ' ' + formatRecordStatusBadge(p.recordStatus, true) : '') + '</li>';
       }).join('');
       html =
-        '<div class="modal__head"><h2 class="modal__title" id="modal-title">' + (archiving ? 'Lưu trữ ' : 'Hủy lưu trữ ') + m.patients.length + ' hồ sơ bệnh nhân</h2><button type="button" class="icon-btn" data-action="close-modal" aria-label="Đóng">' + ICONS.x + '</button></div>' +
+        '<div class="modal__head"><h2 class="modal__title" id="modal-title">' + verbTitle + m.patients.length + ' hồ sơ bệnh nhân</h2><button type="button" class="icon-btn" data-action="close-modal" aria-label="Đóng">' + ICONS.x + '</button></div>' +
         '<div class="modal__body">' +
           '<div class="banner ' + (archiving ? 'banner--warn' : 'banner--info') + '" style="margin-bottom:0;"><div class="banner__main">' + ICONS.shield + '<div><p class="banner__desc">' +
             (archiving
               ? (m.doctor
                   ? 'Các hồ sơ sẽ chuyển sang Đã lưu trữ: ẩn khỏi danh sách làm việc; dữ liệu và lịch sử lượt khám vẫn giữ nguyên. Xem lại ở bộ lọc "Đã lưu trữ" để hủy lưu trữ.'
                   : 'Các hồ sơ sẽ chuyển sang Đã lưu trữ: ẩn khỏi danh sách NVYT và Bác sĩ; dữ liệu và lịch sử lượt khám vẫn giữ nguyên, có thể hủy lưu trữ.')
-              : 'Các hồ sơ sẽ trở lại Đang hoạt động và hiển thị bình thường cho các vai trò có quyền.') +
+              : (locking
+                  ? 'Các hồ sơ sẽ chuyển sang Đã khóa: không tạo được lượt khám mới và không sửa được thông tin hành chính.'
+                  : 'Các hồ sơ sẽ trở lại Đang hoạt động và hiển thị bình thường cho các vai trò có quyền.')) +
           '</p></div></div></div>' +
           '<ul class="bulk-list">' + list + '</ul>' +
           (m.skipped && m.skipped.length ? '<p class="cell-sub">Bỏ qua ' + m.skipped.length + ' hồ sơ đã ở trạng thái này: ' + m.skipped.map(function (p) { return esc(p.patientCode); }).join(', ') + '.</p>' : '') +
           (m.error ? '<div class="banner banner--error" role="alert"><div class="banner__main">' + ICONS.alert + '<div><p class="banner__desc">' + esc(m.error) + '</p></div></div></div>' : '') +
           '<div class="field"><label class="field__label" for="apb-reason">Lý do thao tác (ghi Nhật ký hệ thống cho từng hồ sơ) *</label><textarea id="apb-reason" class="textarea" maxlength="500" placeholder="Nhập lý do tối thiểu 3 ký tự...">' + esc(m.reason || '') + '</textarea>' +
-            renderReasonPresets(archiving ? 'patient-archived' : 'patient-active', '#apb-reason') + '</div>' +
+            renderReasonPresets('patient-' + m.targetStatus, '#apb-reason') + '</div>' +
         '</div>' +
         '<div class="modal__foot">' +
           '<button type="button" class="btn btn--secondary" data-action="close-modal">Hủy</button>' +
-          '<button type="button" class="btn ' + (archiving ? 'btn--danger' : 'btn--primary') + '" data-action="submit-admin-patient-bulk-status"' + (m.busy ? ' disabled' : '') + '>' + (archiving ? 'Lưu trữ ' : 'Hủy lưu trữ ') + m.patients.length + ' hồ sơ</button>' +
+          '<button type="button" class="btn ' + (archiving ? 'btn--danger' : 'btn--primary') + '" data-action="submit-admin-patient-bulk-status"' + (m.busy ? ' disabled' : '') + '>' + verbTitle + m.patients.length + ' hồ sơ</button>' +
         '</div>';
     }
 
@@ -13959,20 +14010,21 @@
 
     // Patient status filter
     if (target.hasAttribute('data-patient-archived')) {
+      state.patients.selectMode = false;
       state.patients.archived = true;
       state.patients.status = '';
       await loadPatients();
       return;
     }
-    const docPatBulk = target.getAttribute('data-doc-pat-bulk');
-    if (docPatBulk) {
-      const sel = state.patients.selected || {};
-      const picked = state.patients.items.filter(function (it) { return sel[it.patient.id]; }).map(function (it) { return it.patient; });
-      if (picked.length) openModal({ type: 'admin-patient-bulk-status', doctor: true, targetStatus: docPatBulk, patients: picked, skipped: [], reason: '', error: '' });
+    if (target.hasAttribute('data-doc-pat-mode')) {
+      state.patients.selectMode = true;
+      state.patients.selected = {};
+      render();
       return;
     }
     const pStatus = target.getAttribute('data-patient-status');
     if (pStatus !== null) {
+      state.patients.selectMode = false;
       state.patients.archived = false;
       state.patients.status = pStatus;
       await loadPatients();
@@ -14512,14 +14564,11 @@
       await applyAdminPatientDates(range[0], range[1]);
       return;
     }
-    const adminPatBulk = target.getAttribute('data-admin-pat-bulk');
-    if (adminPatBulk) {
-      const picked = adminPatientSelection(state.adminPatients);
-      const willChange = picked.filter(function (p) {
-        return adminPatBulk === 'archived' ? (p.recordStatus || 'active') !== 'archived' : p.recordStatus === 'archived';
-      });
-      const skipped = picked.filter(function (p) { return willChange.indexOf(p) < 0; });
-      if (willChange.length) openModal({ type: 'admin-patient-bulk-status', targetStatus: adminPatBulk, patients: willChange, skipped: skipped, reason: '', error: '' });
+    const adminPatMode = target.getAttribute('data-admin-pat-mode');
+    if (adminPatMode) {
+      state.adminPatients.selectMode = adminPatMode;
+      state.adminPatients.selected = {};
+      render();
       return;
     }
     const adminPatAction = target.getAttribute('data-admin-pat-action');
@@ -15435,12 +15484,26 @@
     }
     if (action === 'clear-doc-pat-selection') {
       state.patients.selected = {};
+      state.patients.selectMode = false;
       render();
       return;
     }
     if (action === 'clear-admin-pat-selection') {
       state.adminPatients.selected = {};
+      state.adminPatients.selectMode = null;
       render();
+      return;
+    }
+    if (action === 'submit-admin-pat-bulk') {
+      const ap = state.adminPatients;
+      const picked = adminPatientSelection(ap);
+      if (picked.length) openModal({ type: 'admin-patient-bulk-status', targetStatus: ap.selectMode, patients: picked, skipped: [], reason: '', error: '' });
+      return;
+    }
+    if (action === 'submit-doc-pat-bulk') {
+      const ps = state.patients;
+      const picked = doctorPatientSelection(ps).map(function (it) { return it.patient; });
+      if (picked.length) openModal({ type: 'admin-patient-bulk-status', doctor: true, targetStatus: ps.archived ? 'active' : 'archived', patients: picked, skipped: [], reason: '', error: '' });
       return;
     }
     if (action === 'submit-admin-patient-bulk-status' && state.modal && state.modal.type === 'admin-patient-bulk-status') {
@@ -15467,9 +15530,9 @@
         closeModal();
         const done = (res.updated || []).length;
         const skip = (res.skipped || []).length;
-        toast((m.targetStatus === 'archived' ? 'Đã lưu trữ ' : 'Đã hủy lưu trữ ') + done + ' hồ sơ' +
+        toast((m.targetStatus === 'archived' ? 'Đã lưu trữ ' : (m.targetStatus === 'locked' ? 'Đã khóa ' : (m.doctor ? 'Đã hủy lưu trữ ' : 'Đã khôi phục '))) + done + ' hồ sơ' +
           (skip ? ' (bỏ qua ' + skip + ': ' + res.skipped.map(function (x) { return (x.patientCode || '?') + ' – ' + x.reason; }).join('; ') + ')' : '') + '.', skip ? 'info' : 'success');
-        if (m.doctor) await loadPatients(); else await loadAdminPatients();
+        if (m.doctor) { state.patients.selectMode = false; await loadPatients(); } else { state.adminPatients.selectMode = null; await loadAdminPatients(); }
       } catch (err) {
         m.busy = false;
         m.error = (err && err.detail) || 'Không thể cập nhật trạng thái các hồ sơ.';
@@ -16387,7 +16450,7 @@
     }
     if (t.hasAttribute('data-doc-pat-select-all')) {
       const sel = {};
-      if (t.checked) state.patients.items.forEach(function (it) { sel[it.patient.id] = true; });
+      if (t.checked) state.patients.items.forEach(function (it) { if (doctorBulkEligible(it.patient, state.patients)) sel[it.patient.id] = true; });
       state.patients.selected = sel;
       render();
       return;
@@ -16401,7 +16464,8 @@
     }
     if (t.hasAttribute('data-admin-pat-select-all')) {
       const sel = {};
-      if (t.checked) (state.adminPatients.items || []).forEach(function (p) { sel[p.id] = true; });
+      const apMode = state.adminPatients.selectMode;
+      if (t.checked) (state.adminPatients.items || []).forEach(function (p) { if (adminBulkEligible(p, apMode)) sel[p.id] = true; });
       state.adminPatients.selected = sel;
       render();
       return;

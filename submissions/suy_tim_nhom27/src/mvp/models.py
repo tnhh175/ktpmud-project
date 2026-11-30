@@ -228,6 +228,9 @@ class ChangePasswordRequest(BaseModel):
 
 class RefreshTokenRequest(BaseModel):
     refreshToken: str = Field(min_length=16)
+    # Optional client-generated successor token. The client stores it before sending, so a refresh whose
+    # response is lost (page reload, tab closed, network drop) can still continue the session.
+    nextRefreshToken: str | None = Field(default=None, min_length=43, max_length=128, pattern=r"^[A-Za-z0-9_-]+$")
 
 
 class LogoutRequest(BaseModel):

@@ -10,6 +10,8 @@
 (function (global) {
   const TOKEN_KEY = 'suytim_mvp_access_token';
   const REFRESH_KEY = 'suytim_mvp_refresh_token';
+  // Successor refresh token generated before a refresh call; survives a reload that cuts the response off.
+  const PENDING_REFRESH_KEY = 'suytim_mvp_refresh_pending';
   const REQUEST_TIMEOUT_MS = 30000;
 
   class HttpApiError extends Error {
@@ -66,6 +68,22 @@
       sessionEpoch += 1;
       global.sessionStorage.removeItem(TOKEN_KEY);
       global.sessionStorage.removeItem(REFRESH_KEY);
+      global.sessionStorage.removeItem(PENDING_REFRESH_KEY);
+    }
+
+    function newRefreshToken() {
+      const bytes = new Uint8Array(48);
+      global.crypto.getRandomValues(bytes);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i += 1) bin += String.fromCharCode(bytes[i]);
+      return global.btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    async function postRefresh(refreshToken) {
+      const next = global.crypto && global.crypto.getRandomValues ? newRefreshToken() : null;
+      if (next) global.sessionStorage.setItem(PENDING_REFRESH_KEY, next);
+      const body = next ? { refreshToken: refreshToken, nextRefreshToken: next } : { refreshToken: refreshToken };
+      return request('POST', '/auth/refresh', { body: body, skipAuth: true }, true);
     }
 
     function refreshSession() {
@@ -77,11 +95,22 @@
       const operation = { epoch: epoch, token: token, rt: rt, promise: null };
       operation.promise = (async function () {
         try {
-          const refreshed = await request('POST', '/auth/refresh', { body: { refreshToken: rt }, skipAuth: true }, true);
+          // A previous refresh may have been cut off after the server rotated to the pending token: try it first.
+          const leftover = global.sessionStorage.getItem(PENDING_REFRESH_KEY);
+          let refreshed = null;
+          if (leftover && leftover !== rt) {
+            try {
+              refreshed = await postRefresh(leftover);
+            } catch (err) {
+              if (!err || err.status !== 401) throw err;
+            }
+          }
+          if (!refreshed) refreshed = await postRefresh(rt);
           if (!matchesSession(epoch, token, rt)) throw sessionChanged();
           if (!refreshed || !refreshed.accessToken) throw new HttpApiError(401, { detail: 'Không nhận được phiên đăng nhập hợp lệ.' });
           global.sessionStorage.setItem(TOKEN_KEY, refreshed.accessToken);
           if (refreshed.refreshToken) global.sessionStorage.setItem(REFRESH_KEY, refreshed.refreshToken);
+          global.sessionStorage.removeItem(PENDING_REFRESH_KEY);
           return refreshed;
         } catch (err) {
           if (epoch !== sessionEpoch) throw sessionChanged();
@@ -194,6 +223,7 @@
         sessionEpoch += 1;
         if (res && res.accessToken) global.sessionStorage.setItem(TOKEN_KEY, res.accessToken);
         if (res && res.refreshToken) global.sessionStorage.setItem(REFRESH_KEY, res.refreshToken);
+        global.sessionStorage.removeItem(PENDING_REFRESH_KEY);
         return res;
       },
       async refreshToken() {
@@ -205,6 +235,7 @@
         sessionEpoch += 1;
         global.sessionStorage.removeItem(TOKEN_KEY);
         global.sessionStorage.removeItem(REFRESH_KEY);
+        global.sessionStorage.removeItem(PENDING_REFRESH_KEY);
         await request('POST', '/auth/logout', { body: rt ? { refreshToken: rt } : {}, authToken: token, skipAuth: true, keepalive: true });
         return null;
       },

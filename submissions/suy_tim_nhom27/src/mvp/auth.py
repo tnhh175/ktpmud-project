@@ -697,7 +697,7 @@ def refresh_token(body: RefreshTokenRequest, request: Request) -> dict[str, Any]
                 "Tài khoản đã bị khóa — vui lòng liên hệ Quản trị viên.",
             )
 
-        new_refresh = secrets.token_urlsafe(48)
+        new_refresh = body.nextRefreshToken if body.nextRefreshToken and body.nextRefreshToken != body.refreshToken else secrets.token_urlsafe(48)
         new_hash = hash_refresh_token(new_refresh)
         new_expires = max(
             now_utc + timedelta(days=REFRESH_TOKEN_TTL_DAYS),

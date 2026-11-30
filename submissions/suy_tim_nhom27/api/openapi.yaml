@@ -6145,6 +6145,15 @@ components:
           type: string
           minLength: 16
           title: Refreshtoken
+        nextRefreshToken:
+          anyOf:
+          - type: string
+            minLength: 43
+            maxLength: 128
+            pattern: ^[A-Za-z0-9_-]+$
+          - type: 'null'
+          title: Nextrefreshtoken
+          description: Refresh token kế tiếp do client sinh và lưu trước khi gửi; nếu phản hồi bị mất (tải lại trang, đóng tab), client vẫn dùng được token này để giữ phiên.
       type: object
       required:
       - refreshToken

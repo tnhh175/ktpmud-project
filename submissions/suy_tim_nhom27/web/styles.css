@@ -5998,3 +5998,8 @@ button {
 .date-filter__field .input, .date-filter__field .select { min-height: 36px; width: auto; min-width: 150px; }
 .date-filter__presets { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .date-filter__summary { flex-basis: 100%; margin: 0; }
+
+/* Launch row for multi-record actions (checkboxes appear only after choosing an action). */
+.bulk-launch { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.bulk-bar--mode { border-left: 3px solid var(--primary); }
+.cell-check input[disabled], .record-card__check input[disabled] { opacity: .35; cursor: not-allowed; }
