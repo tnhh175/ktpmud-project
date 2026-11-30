@@ -355,6 +355,12 @@
 
       /* Admin Patients (UI-18, administrative metadata only) */
       adminListPatients(params) { return request('GET', '/admin/patients' + buildQuery(params)); },
+      doctorBulkUpdatePatientRecordStatus(payload) {
+        return request('POST', '/patients/record-status/bulk', { body: payload });
+      },
+      adminBulkUpdatePatientRecordStatus(payload) {
+        return request('POST', '/admin/patients/record-status/bulk', { body: payload });
+      },
       adminUpdatePatientRecordStatus(patientId, payload, rowVersion) {
         return request('PATCH', '/admin/patients/' + encodeURIComponent(patientId) + '/record-status', { body: payload, ifMatch: rowVersion });
       },
@@ -528,6 +534,8 @@
       rejectPasswordResetRequest: function (id, p) { return adapter.rejectPasswordResetRequest(id, p); },
       adminListPatients: function (p) { return adapter.adminListPatients(p); },
       adminUpdatePatientRecordStatus: function (id, p, rv) { return adapter.adminUpdatePatientRecordStatus(id, p, rv); },
+      adminBulkUpdatePatientRecordStatus: function (p) { return adapter.adminBulkUpdatePatientRecordStatus(p); },
+      doctorBulkUpdatePatientRecordStatus: function (p) { return adapter.doctorBulkUpdatePatientRecordStatus(p); },
       adminListPatientRecordRequests: function (p) { return adapter.adminListPatientRecordRequests(p); },
       adminApprovePatientRecordRequest: function (id, p) { return adapter.adminApprovePatientRecordRequest(id, p); },
       adminRejectPatientRecordRequest: function (id, p) { return adapter.adminRejectPatientRecordRequest(id, p); },

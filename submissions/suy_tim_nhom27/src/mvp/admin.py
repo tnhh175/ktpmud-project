@@ -1,7 +1,7 @@
 """Admin endpoints (D5: M6 Users & Permissions, M7 Form Versions, M8 Audit Logs)."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, Literal
 from uuid import UUID, uuid4
 
@@ -75,6 +75,8 @@ from .visits import (
 
 
 router = APIRouter(prefix="/api/v1/admin", tags=["Admin"])
+# Clinical-side endpoints that share the admin record-status logic.
+clinical_router = APIRouter(prefix="/api/v1", tags=["Patients"])
 
 _require_admin_users = require_role("admin", "app_user", "accounts.manage")
 _require_admin_forms = require_role("admin", "form_version", "forms.manage")
@@ -2141,10 +2143,21 @@ def admin_list_patients(
     request: Request,
     q: str | None = Query(default=None, max_length=100),
     recordStatus: RecordStatus | None = Query(default=None),
+    dateFrom: date | None = Query(default=None),
+    dateTo: date | None = Query(default=None),
+    dateField: Literal["created", "visit"] = Query(default="created"),
     page: int = Query(default=1, ge=1),
     pageSize: int = Query(default=20, ge=1, le=100),
     principal: Principal = Depends(_require_admin_patients),
 ) -> dict[str, Any]:
+    if dateFrom and dateTo and dateFrom > dateTo:
+        raise ProblemError(
+            422,
+            "FIELD_VALIDATION_FAILED",
+            "Khoảng thời gian không hợp lệ",
+            "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.",
+            errors=[{"fieldCode": "dateFrom", "message": "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc."}],
+        )
     pool = request.app.state.pool
     with pool.connection() as conn:
         if not conn.execute("SELECT to_regclass('public.patient_record_request') AS r").fetchone()["r"]:
@@ -2178,6 +2191,23 @@ def admin_list_patients(
         if recordStatus is not None:
             where.append("p.record_status = %s")
             params.append(recordStatus)
+        # Dates are the hospital's local calendar days (UTC+7), inclusive on both ends.
+        local_tz = timezone(timedelta(hours=7))
+        start = datetime.combine(dateFrom, datetime.min.time(), local_tz) if dateFrom else None
+        end = datetime.combine(dateTo + timedelta(days=1), datetime.min.time(), local_tz) if dateTo else None
+        if start or end:
+            column = "v.visit_date" if dateField == "visit" else "p.created_at"
+            bounds = []
+            if start:
+                bounds.append(f"{column} >= %s")
+                params.append(start)
+            if end:
+                bounds.append(f"{column} < %s")
+                params.append(end)
+            if dateField == "visit":
+                where.append("EXISTS (SELECT 1 FROM visit v WHERE v.patient_id = p.id AND " + " AND ".join(bounds) + ")")
+            else:
+                where.append(" AND ".join(bounds))
 
         where_sql = f"WHERE {' AND '.join(where)}" if where else ""
         total_row = conn.execute(
@@ -2534,6 +2564,185 @@ def admin_reject_patient_record_request(
     return record_request_row_to_dict(out, principal)
 
 
+def _apply_record_status(conn, pt, target: str, reason: str, principal: Principal, req_id, ip_addr,
+                         bulk: bool = False) -> None:
+    """Change one locked patient row's record status, settle pending nurse requests and audit it."""
+    patient_id = str(pt["id"])
+    old_status = pt["record_status"]
+    conn.execute(
+        """
+        UPDATE patient
+        SET record_status = %s,
+            record_status_updated_at = now(),
+            record_status_updated_by = %s,
+            updated_by = %s,
+            row_version = row_version + 1
+        WHERE id = %s
+        """,
+        (target, str(principal.user_id), str(principal.user_id), patient_id),
+    )
+    # Keep pending nurse requests consistent when Admin applies lock/archive directly.
+    if target == "locked":
+        conn.execute(
+            """
+            UPDATE patient_record_request
+            SET status = 'approved',
+                handled_by = %s,
+                handled_at = now(),
+                admin_note = %s
+            WHERE patient_id = %s AND request_type = 'lock' AND status = 'pending'
+            """,
+            (str(principal.user_id), f"Quản trị viên khóa trực tiếp: {reason}", patient_id),
+        )
+    elif target == "archived":
+        conn.execute(
+            """
+            UPDATE patient_record_request
+            SET status = CASE WHEN request_type = 'delete' THEN 'approved' ELSE 'rejected' END,
+                handled_by = %s,
+                handled_at = now(),
+                admin_note = %s
+            WHERE patient_id = %s AND status = 'pending'
+            """,
+            (str(principal.user_id), f"Quản trị viên lưu trữ trực tiếp: {reason}", patient_id),
+        )
+    detail = {
+        "patientCode": pt["patient_code"],
+        "fromStatus": old_status,
+        "toStatus": target,
+        "reason": reason,
+    }
+    if bulk:
+        detail["bulk"] = True
+    record_audit_log(
+        conn,
+        actor_user_id=principal.user_id,
+        action="patient_record_status_change",
+        entity_type="patient",
+        entity_id=pt["id"],
+        ip=ip_addr,
+        request_id=req_id,
+        outcome="success",
+        detail=detail,
+    )
+
+
+class BulkRecordStatusRequest(BaseModel):
+    patientIds: list[UUID] = Field(min_length=1, max_length=100)
+    recordStatus: Literal['active', 'locked', 'archived']
+    reason: str = Field(max_length=500)
+
+
+@router.post(
+    "/patients/record-status/bulk",
+    operation_id="adminBulkUpdatePatientRecordStatus",
+    tags=["AdminPatients"],
+)
+def admin_bulk_update_patient_record_status(
+    body: BulkRecordStatusRequest,
+    request: Request,
+    principal: Principal = Depends(_require_admin_patients),
+) -> dict[str, Any]:
+    """Archive / restore several records in one transaction; records already in the target state are skipped."""
+    reason = body.reason.strip()
+    if len(reason) < 3:
+        raise ProblemError(
+            422,
+            "FIELD_VALIDATION_FAILED",
+            "Thiếu lý do thay đổi trạng thái hồ sơ",
+            "Lý do thao tác phải có ít nhất 3 ký tự.",
+            errors=[{"fieldCode": "reason", "message": "Lý do thao tác phải có ít nhất 3 ký tự."}],
+        )
+    ids = list(dict.fromkeys(str(pid) for pid in body.patientIds))
+    req_id = get_request_id(request)
+    ip_addr = get_client_ip(request)
+    updated: list[dict[str, Any]] = []
+    skipped: list[dict[str, Any]] = []
+    with request.app.state.pool.connection() as conn:
+        rows = conn.execute(
+            "SELECT id, patient_code, full_name, record_status, row_version FROM patient "
+            "WHERE id = ANY(%s::uuid[]) ORDER BY id FOR UPDATE",
+            (ids,),
+        ).fetchall()
+        found = {str(r["id"]): r for r in rows}
+        for pid in ids:
+            pt = found.get(pid)
+            if pt is None:
+                skipped.append({"id": pid, "patientCode": None, "reason": "Không tìm thấy hồ sơ"})
+                continue
+            if pt["record_status"] == body.recordStatus:
+                skipped.append({"id": pid, "patientCode": pt["patient_code"],
+                                "reason": "Hồ sơ đã ở trạng thái này"})
+                continue
+            _apply_record_status(conn, pt, body.recordStatus, reason, principal, req_id, ip_addr, bulk=True)
+            updated.append({"id": pid, "patientCode": pt["patient_code"], "fullName": pt["full_name"],
+                            "fromStatus": pt["record_status"], "toStatus": body.recordStatus})
+        conn.commit()
+    return {"recordStatus": body.recordStatus, "updated": updated, "skipped": skipped}
+
+
+class DoctorBulkRecordStatusRequest(BaseModel):
+    patientIds: list[UUID] = Field(min_length=1, max_length=100)
+    recordStatus: Literal['archived', 'active']
+    reason: str = Field(max_length=500)
+
+
+@clinical_router.post(
+    "/patients/record-status/bulk",
+    operation_id="doctorBulkUpdatePatientRecordStatus",
+    tags=["Patients"],
+)
+def doctor_bulk_update_patient_record_status(
+    body: DoctorBulkRecordStatusRequest,
+    request: Request,
+    # Doctor-only: nurses also hold patients.update, so the permission is keyed by role.
+    principal: Principal = Depends(require_role(["doctor"], "patient", {"doctor": "patients.update"})),
+) -> dict[str, Any]:
+    """A doctor archives / restores records of patients they claimed a visit for (active <-> archived only)."""
+    reason = body.reason.strip()
+    if len(reason) < 3:
+        raise ProblemError(
+            422,
+            "FIELD_VALIDATION_FAILED",
+            "Thiếu lý do thay đổi trạng thái hồ sơ",
+            "Lý do thao tác phải có ít nhất 3 ký tự.",
+            errors=[{"fieldCode": "reason", "message": "Lý do thao tác phải có ít nhất 3 ký tự."}],
+        )
+    ids = list(dict.fromkeys(str(pid) for pid in body.patientIds))
+    source = "active" if body.recordStatus == "archived" else "archived"
+    req_id = get_request_id(request)
+    ip_addr = get_client_ip(request)
+    updated: list[dict[str, Any]] = []
+    skipped: list[dict[str, Any]] = []
+    with request.app.state.pool.connection() as conn:
+        rows = conn.execute(
+            """SELECT p.id, p.patient_code, p.full_name, p.record_status, p.row_version,
+                      EXISTS (SELECT 1 FROM visit v WHERE v.patient_id = p.id AND v.assigned_doctor_id = %s
+                              AND v.status IN ('in_progress', 'confirmed')) AS mine
+               FROM patient p WHERE p.id = ANY(%s::uuid[]) ORDER BY p.id FOR UPDATE OF p""",
+            (str(principal.user_id), ids),
+        ).fetchall()
+        found = {str(r["id"]): r for r in rows}
+        for pid in ids:
+            pt = found.get(pid)
+            if pt is None or not pt["mine"]:
+                skipped.append({"id": pid, "patientCode": pt["patient_code"] if pt else None,
+                                "reason": "Không phải bệnh nhân bác sĩ đang phụ trách"})
+                continue
+            if pt["record_status"] == body.recordStatus:
+                skipped.append({"id": pid, "patientCode": pt["patient_code"], "reason": "Hồ sơ đã ở trạng thái này"})
+                continue
+            if pt["record_status"] != source:
+                skipped.append({"id": pid, "patientCode": pt["patient_code"],
+                                "reason": "Hồ sơ đang bị khóa, liên hệ Quản trị viên"})
+                continue
+            _apply_record_status(conn, pt, body.recordStatus, reason, principal, req_id, ip_addr, bulk=True)
+            updated.append({"id": pid, "patientCode": pt["patient_code"], "fullName": pt["full_name"],
+                            "fromStatus": pt["record_status"], "toStatus": body.recordStatus})
+        conn.commit()
+    return {"recordStatus": body.recordStatus, "updated": updated, "skipped": skipped}
+
+
 @router.patch(
     "/patients/{patientId}/record-status",
     operation_id="adminUpdatePatientRecordStatus",
@@ -2597,61 +2806,7 @@ def admin_update_patient_record_status(
                 current_row_version=current_rv,
             )
 
-        conn.execute(
-            """
-            UPDATE patient
-            SET record_status = %s,
-                record_status_updated_at = now(),
-                record_status_updated_by = %s,
-                updated_by = %s,
-                row_version = row_version + 1
-            WHERE id = %s
-            """,
-            (body.recordStatus, str(principal.user_id), str(principal.user_id), str(patientId)),
-        )
-
-        # Keep pending nurse requests consistent when Admin applies lock/archive directly.
-        if body.recordStatus == "locked":
-            conn.execute(
-                """
-                UPDATE patient_record_request
-                SET status = 'approved',
-                    handled_by = %s,
-                    handled_at = now(),
-                    admin_note = %s
-                WHERE patient_id = %s AND request_type = 'lock' AND status = 'pending'
-                """,
-                (str(principal.user_id), f"Quản trị viên khóa trực tiếp: {reason}", str(patientId)),
-            )
-        elif body.recordStatus == "archived":
-            conn.execute(
-                """
-                UPDATE patient_record_request
-                SET status = CASE WHEN request_type = 'delete' THEN 'approved' ELSE 'rejected' END,
-                    handled_by = %s,
-                    handled_at = now(),
-                    admin_note = %s
-                WHERE patient_id = %s AND status = 'pending'
-                """,
-                (str(principal.user_id), f"Quản trị viên lưu trữ trực tiếp: {reason}", str(patientId)),
-            )
-
-        record_audit_log(
-            conn,
-            actor_user_id=principal.user_id,
-            action="patient_record_status_change",
-            entity_type="patient",
-            entity_id=patientId,
-            ip=ip_addr,
-            request_id=req_id,
-            outcome="success",
-            detail={
-                "patientCode": pt["patient_code"],
-                "fromStatus": old_status,
-                "toStatus": body.recordStatus,
-                "reason": reason,
-            },
-        )
+        _apply_record_status(conn, pt, body.recordStatus, reason, principal, req_id, ip_addr)
         patient_item = _load_admin_patient_item(conn, patientId)
         conn.commit()
 

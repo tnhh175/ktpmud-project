@@ -383,12 +383,21 @@ def list_patients(
     request: Request,
     q: str | None = Query(default=None, max_length=100),
     latestVisitStatus: Literal["draft", "intake", "waiting", "in_progress", "confirmed", "none"] | None = Query(default=None),
-    recordStatus: Literal["active", "locked"] | None = Query(default=None),
+    recordStatus: Literal["active", "locked", "archived"] | None = Query(default=None),
     page: int = Query(default=1, ge=1),
     pageSize: int = Query(default=20, ge=1, le=100),
     principal: Principal = Depends(require_role(["doctor", "nurse"], "patient", "patients.read")),
 ) -> dict[str, Any]:
     pool = request.app.state.pool
+    if recordStatus == "archived" and principal.role != "doctor":
+        # Archived records never reach nurses; only doctors may review/restore their own archived patients.
+        raise ProblemError(
+            422,
+            "FIELD_VALIDATION_FAILED",
+            "Bộ lọc trạng thái hồ sơ không hợp lệ",
+            "Chỉ bác sĩ được xem hồ sơ đã lưu trữ của bệnh nhân mình phụ trách.",
+            errors=[{"fieldCode": "recordStatus", "message": "Giá trị archived chỉ dành cho bác sĩ."}],
+        )
     where_clauses: list[str] = [ACCESS_EXISTS_SQL] if principal.role == "doctor" else []
     params: list[Any] = [str(principal.user_id)] if principal.role == "doctor" else []
 
@@ -405,12 +414,15 @@ def list_patients(
 
     with pool.connection() as conn:
         has_rs = has_record_status_schema(conn)
-        if has_rs:
+        if has_rs and recordStatus == "archived":
+            # Doctors can review (and restore) the records they archived among their own patients.
+            where_clauses.append("p.record_status = 'archived'")
+        elif has_rs:
             where_clauses.append("p.record_status <> 'archived'")
             if recordStatus is not None:
                 where_clauses.append("p.record_status = %s")
                 params.append(recordStatus)
-        elif recordStatus == "locked":
+        elif recordStatus in ("locked", "archived"):
             where_clauses.append("FALSE")
         where_sql = f"WHERE {' AND '.join(where_clauses)}" if where_clauses else ""
         rs_join = "LEFT JOIN app_user prs ON prs.id = p.record_status_updated_by" if has_rs else ""

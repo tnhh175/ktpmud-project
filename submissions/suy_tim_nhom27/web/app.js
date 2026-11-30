@@ -2909,9 +2909,11 @@
     state.patients.error = '';
     if (!opts) render();
     try {
+      state.patients.selected = {};
       const res = await api.listPatients({
         q: state.patients.q,
-        latestVisitStatus: state.patients.status,
+        latestVisitStatus: state.patients.archived ? undefined : state.patients.status,
+        recordStatus: state.patients.archived ? 'archived' : undefined,
         pageSize: 50
       });
       if (!isCurrentLiveSearch('patients', opts)) return;
@@ -3400,6 +3402,7 @@
   async function loadAdminPatients(options) {
     const opts = options || null;
     const ap = state.adminPatients;
+    ap.selected = {};
     ap.loading = true;
     ap.error = '';
     if (!opts) render();
@@ -3408,6 +3411,9 @@
         api.adminListPatients({
           q: ap.q,
           recordStatus: ap.recordStatus,
+          dateField: ap.dateFrom || ap.dateTo ? (ap.dateField || 'created') : undefined,
+          dateFrom: ap.dateFrom || undefined,
+          dateTo: ap.dateTo || undefined,
           page: (ap.pagination && ap.pagination.page) || 1,
           pageSize: 20
         }),
@@ -4246,6 +4252,11 @@
   /* ------------------------------------------------------------------------
      M2: Patient List
      ------------------------------------------------------------------------ */
+  // Bác sĩ lưu trữ / hủy lưu trữ hồ sơ bệnh nhân mình phụ trách.
+  function canDoctorArchive() {
+    return Boolean(state.user && state.user.role === 'doctor' && hasPermission('patients.update'));
+  }
+
   function renderPatients() {
     const ps = state.patients;
     const filterBtns = [
@@ -4254,16 +4265,30 @@
       { v: 'confirmed', label: 'Hoàn thành' },
       { v: 'none', label: 'Chưa có lượt' }
     ].map(function (f) {
-      return '<button type="button" class="filter-pill' + (ps.status === f.v ? ' is-active' : '') + '" data-patient-status="' + f.v + '">' + esc(f.label) + '</button>';
-    }).join('');
+      return '<button type="button" class="filter-pill' + (!ps.archived && ps.status === f.v ? ' is-active' : '') + '" data-patient-status="' + f.v + '">' + esc(f.label) + '</button>';
+    }).join('') + (canDoctorArchive()
+      ? '<button type="button" class="filter-pill' + (ps.archived ? ' is-active' : '') + '" data-patient-archived="1">Đã lưu trữ</button>'
+      : '');
+    const canSelect = canDoctorArchive();
+    const sel = ps.selected || {};
+    const selCount = canSelect ? ps.items.filter(function (it) { return sel[it.patient.id]; }).length : 0;
+    const checkCell = function (pt) {
+      return canSelect ? '<td class="cell-check"><input type="checkbox" data-doc-pat-select="' + esc(pt.id) + '" aria-label="Chọn hồ sơ ' + esc(pt.patientCode) + '"' + (sel[pt.id] ? ' checked' : '') + '></td>' : '';
+    };
 
     let listHtml = '';
     if (ps.loading) {
       listHtml = '<div class="skeleton-stack"><div class="skeleton-bar"></div><div class="skeleton-card"></div><div class="skeleton-card"></div></div>';
     } else if (ps.error) {
       listHtml = '<div class="banner banner--error"><div class="banner__main">' + ICONS.alert + '<div><p class="banner__title">Không tải được danh sách</p><p class="banner__desc">' + esc(ps.error) + '</p></div></div><button type="button" class="btn btn--secondary btn--sm" data-action="reload-patients">Thử lại</button></div>';
+    } else if (ps.items.length === 0 && ps.archived && !(ps.q && ps.q.trim())) {
+      listHtml =
+        '<div class="empty-state" data-empty-patients="true">' +
+          '<h3 class="empty-state__title">Chưa có hồ sơ nào được lưu trữ</h3>' +
+          '<p class="empty-state__desc">Hồ sơ bạn lưu trữ sẽ hiện ở đây để xem lại hoặc hủy lưu trữ.</p>' +
+        '</div>';
     } else if (ps.items.length === 0) {
-      const hasFilters = Boolean((ps.q && ps.q.trim()) || ps.status);
+      const hasFilters = Boolean((ps.q && ps.q.trim()) || ps.status || ps.archived);
       listHtml =
         '<div class="empty-state" data-empty-patients="true">' +
           '<h3 class="empty-state__title">' + (hasFilters ? 'Không có bệnh nhân nào khớp điều kiện lọc' : 'Chưa có bệnh nhân nào trong danh sách của bạn') + '</h3>' +
@@ -4279,14 +4304,15 @@
       const rows = ps.items.map(function (it) {
         const pt = it.patient;
         const isLocked = pt.recordStatus === 'locked';
+        const isArchived = pt.recordStatus === 'archived';
         return (
-          '<tr>' +
-            '<td><div class="cell-primary mono">' + esc(pt.patientCode) + (isLocked ? ' ' + formatRecordStatusBadge('locked', true) : '') + '</div><div class="cell-sub">' + esc(pt.fullName) + '</div></td>' +
+          '<tr' + (sel[pt.id] ? ' class="is-selected"' : '') + '>' + checkCell(pt) +
+            '<td><div class="cell-primary mono">' + esc(pt.patientCode) + (isLocked || isArchived ? ' ' + formatRecordStatusBadge(pt.recordStatus, true) : '') + '</div><div class="cell-sub">' + esc(pt.fullName) + '</div></td>' +
             '<td><div class="mono">' + esc(pt.cccd || '—') + '</div><div class="cell-sub">' + (pt.externalPatientCode ? renderHisCodeInline(pt.externalPatientCode, 'HIS: ') : '') + '</div></td>' +
             '<td><div>' + esc(formatSex(pt.sex)) + '</div><div class="cell-sub">' + esc(formatBirthPrecision(pt)) + '</div></td>' +
             '<td>' + (it.visitCount > 0 ? ('<div class="tabular">' + esc(formatDateTime(it.latestVisitDate)) + '</div><div class="cell-sub">' + it.visitCount + ' lượt khám</div>') : '<span class="cell-sub">Chưa ghi nhận</span>') + '</td>' +
             '<td>' + formatVisitStatusBadge(it.latestVisitStatus, it.latestVisitId, true) + '</td>' +
-            '<td style="text-align:right;"><button type="button" class="btn btn--secondary btn--sm" data-nav="#/patients/' + esc(pt.id) + '">Mở hồ sơ ' + ICONS.arrowRight + '</button></td>' +
+            '<td style="text-align:right;">' + (isArchived ? '<span class="cell-sub">Hủy lưu trữ để mở</span>' : '<button type="button" class="btn btn--secondary btn--sm" data-nav="#/patients/' + esc(pt.id) + '">Mở hồ sơ ' + ICONS.arrowRight + '</button>') + '</td>' +
           '</tr>'
         );
       }).join('');
@@ -4294,10 +4320,12 @@
       const cards = ps.items.map(function (it) {
         const pt = it.patient;
         const isLocked = pt.recordStatus === 'locked';
+        const isArchived = pt.recordStatus === 'archived';
+        const head = '<div><div class="cell-primary mono">' + esc(pt.patientCode) + (isLocked || isArchived ? ' ' + formatRecordStatusBadge(pt.recordStatus, true) : '') + '</div><div class="cell-sub">' + esc(pt.fullName) + '</div></div>';
         return (
-          '<article class="record-card">' +
+          '<article class="record-card' + (sel[pt.id] ? ' is-selected' : '') + '">' +
             '<div class="record-card__top">' +
-              '<div><div class="cell-primary mono">' + esc(pt.patientCode) + (isLocked ? ' ' + formatRecordStatusBadge('locked', true) : '') + '</div><div class="cell-sub">' + esc(pt.fullName) + '</div></div>' +
+              (canSelect ? '<label class="record-card__check"><input type="checkbox" data-doc-pat-select="' + esc(pt.id) + '" aria-label="Chọn hồ sơ ' + esc(pt.patientCode) + '"' + (sel[pt.id] ? ' checked' : '') + '>' + head + '</label>' : head) +
               formatVisitStatusBadge(it.latestVisitStatus, it.latestVisitId, true) +
             '</div>' +
             '<div class="record-card__meta">' +
@@ -4305,14 +4333,23 @@
               '<div><span class="record-card__label">CCCD / Mã HIS</span><span class="mono">' + esc(pt.cccd || '—') + '</span>' + (pt.externalPatientCode ? (' · ' + renderHisCodeInline(pt.externalPatientCode, '')) : '') + '</div>' +
               '<div><span class="record-card__label">Lượt khám gần nhất</span>' + (it.visitCount > 0 ? esc(formatDateTime(it.latestVisitDate) + ' (' + it.visitCount + ' lượt)') : 'Chưa có lượt') + '</div>' +
             '</div>' +
-            '<div><button type="button" class="btn btn--secondary btn--sm btn--full" data-nav="#/patients/' + esc(pt.id) + '">Mở hồ sơ ' + ICONS.arrowRight + '</button></div>' +
+            (isArchived ? '' : '<div><button type="button" class="btn btn--secondary btn--sm btn--full" data-nav="#/patients/' + esc(pt.id) + '">Mở hồ sơ ' + ICONS.arrowRight + '</button></div>') +
           '</article>'
         );
       }).join('');
 
+      const allOn = selCount > 0 && selCount === ps.items.length;
       listHtml =
+        (selCount ? '<div class="bulk-bar" role="region" aria-label="Thao tác hàng loạt"><span class="bulk-bar__count">Đã chọn <strong>' + selCount + '</strong> hồ sơ</span><div class="bulk-bar__actions">' +
+          (ps.archived
+            ? '<button type="button" class="btn btn--primary btn--sm" data-doc-pat-bulk="active">' + ICONS.refresh + ' Hủy lưu trữ</button>'
+            : '<button type="button" class="btn btn--danger-outline btn--sm" data-doc-pat-bulk="archived">Lưu trữ</button>') +
+          '<button type="button" class="btn btn--ghost btn--sm" data-action="clear-doc-pat-selection">Bỏ chọn</button></div></div>' : '') +
+        (canSelect ? '<label class="bulk-select-all mobile-only"><input type="checkbox" data-doc-pat-select-all="1"' + (allOn ? ' checked' : '') + '> Chọn tất cả</label>' : '') +
         '<div class="card">' +
-          '<div class="table-wrap"><table class="data-table"><thead><tr><th>Mã hồ sơ &amp; Tên</th><th>CCCD / Mã HIS</th><th>Giới tính &amp; Ngày sinh</th><th>Lượt khám gần nhất</th><th>Trạng thái</th><th style="text-align:right;">Thao tác</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+          '<div class="table-wrap"><table class="data-table"><thead><tr>' +
+          (canSelect ? '<th class="cell-check"><input type="checkbox" data-doc-pat-select-all="1" aria-label="Chọn tất cả hồ sơ"' + (allOn ? ' checked' : '') + '></th>' : '') +
+          '<th>Mã hồ sơ &amp; Tên</th><th>CCCD / Mã HIS</th><th>Giới tính &amp; Ngày sinh</th><th>Lượt khám gần nhất</th><th>Trạng thái</th><th style="text-align:right;">Thao tác</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
         '</div>' +
         '<div class="mobile-cards">' + cards + '</div>';
     }
@@ -9514,7 +9551,8 @@
     })) return '';
     return '<label class="field"><span class="field__label">Lý do không chọn ' + esc(group.label) +
       ' *</span><textarea class="textarea" maxlength="1000" rows="2" data-wf-unselected-reason="' +
-      esc(group.key) + '">' + esc((wf.unselectedReasons || {})[group.key] || '') + '</textarea></label>';
+      esc(group.key) + '">' + esc((wf.unselectedReasons || {})[group.key] || '') + '</textarea></label>' +
+      renderReasonPresets('m3-unselected', '[data-wf-unselected-reason="' + group.key + '"]');
   }
 
   function renderM3SavedReasons(decision) {
@@ -9619,6 +9657,7 @@
             '</div>' +
             '<label class="field__help" for="wf-m4-reason-' + esc(al.id) + '">' + (reasonRequired ? 'Lý do xác nhận (bắt buộc)' : 'Lý do (tùy chọn)') + '</label>' +
             '<input id="wf-m4-reason-' + esc(al.id) + '" type="text" class="input input--sm' + (dec.error ? ' input--error' : '') + '" data-wf-m4-reason="' + esc(al.id) + '" value="' + esc(dec.ly_do || '') + '" placeholder="' + (reasonRequired ? 'Nhập lý do xác nhận...' : 'Ghi chú tùy chọn...') + '"' + (!controlsEnabled ? ' disabled' : '') + '>' +
+            (reasonRequired ? renderReasonPresets(isDisagree ? 'm4-disagree' : 'm4-agree', '[data-wf-m4-reason="' + al.id + '"]', !controlsEnabled) : '') +
             (dec.error ? '<p class="field__error">' + ICONS.alert + ' ' + esc(dec.error) + '</p>' : '')
           )) +
         '</div>' +
@@ -10090,6 +10129,7 @@
         '<div class="field" style="margin-top:14px;">' +
           '<label class="field__label" for="wf-manual-reason">Lý do tự nhập / điều chỉnh so với AI <span class="badge badge--warn badge--xs">Bắt buộc</span></label>' +
           '<textarea id="wf-manual-reason" class="textarea' + (wf.manualReasonError ? ' input--error' : '') + '" data-wf-manual-reason="1" placeholder="Ghi rõ căn cứ lâm sàng hoặc lý do điều chỉnh so với kết quả AI...">' + esc(wf.manualReason) + '</textarea>' +
+          renderReasonPresets('workflow-manual', '#wf-manual-reason') +
           (wf.manualReasonError ? '<p class="field__error">' + ICONS.alert + ' ' + esc(wf.manualReasonError) + '</p>' : '') +
         '</div>' +
         '<div class="wf-manual-panel__foot">' +
@@ -10693,6 +10733,82 @@
      UI-18: Admin System-Wide Patient Records & Nurse Lock/Archive Requests
      (Strictly administrative metadata — zero clinical or M1-M4 columns)
      ------------------------------------------------------------------------ */
+  // Bulk archive / restore bar (shown once at least one record is ticked).
+  function adminPatientSelection(ap) {
+    const sel = ap.selected || {};
+    return (ap.items || []).filter(function (p) { return sel[p.id]; });
+  }
+
+  function renderAdminPatientBulkBar(ap) {
+    const picked = adminPatientSelection(ap);
+    if (!picked.length) return '';
+    const canArchive = picked.some(function (p) { return (p.recordStatus || 'active') !== 'archived'; });
+    const canRestore = picked.some(function (p) { return p.recordStatus === 'archived'; });
+    return '<div class="bulk-bar" role="region" aria-label="Thao tác hàng loạt">' +
+      '<span class="bulk-bar__count">Đã chọn <strong>' + picked.length + '</strong> hồ sơ</span>' +
+      '<div class="bulk-bar__actions">' +
+        '<button type="button" class="btn btn--danger-outline btn--sm" data-admin-pat-bulk="archived"' + (canArchive ? '' : ' disabled title="Các hồ sơ đã chọn đều đã lưu trữ"') + '>Lưu trữ</button>' +
+        '<button type="button" class="btn btn--primary btn--sm" data-admin-pat-bulk="active"' + (canRestore ? '' : ' disabled title="Chưa chọn hồ sơ đã lưu trữ nào"') + '>' + ICONS.refresh + ' Hủy lưu trữ</button>' +
+        '<button type="button" class="btn btn--ghost btn--sm" data-action="clear-admin-pat-selection">Bỏ chọn</button>' +
+      '</div></div>';
+  }
+
+  // Lọc hồ sơ theo khoảng thời gian (ngày tạo hồ sơ hoặc ngày khám), tính theo ngày giờ Việt Nam.
+  function adminPatientDatePreset(key) {
+    const now = new Date(Date.now() + 7 * 3600 * 1000);
+    const iso = function (d) { return d.toISOString().slice(0, 10); };
+    const today = iso(now);
+    const back = function (days) { return iso(new Date(now.getTime() - days * 86400000)); };
+    if (key === 'today') return [today, today];
+    if (key === '7d') return [back(6), today];
+    if (key === '30d') return [back(29), today];
+    if (key === 'month') return [today.slice(0, 8) + '01', today];
+    return ['', ''];
+  }
+
+  function renderAdminPatientDateFilter(ap) {
+    const active = Boolean(ap.dateFrom || ap.dateTo);
+    const field = ap.dateField || 'created';
+    const presets = [['today', 'Hôm nay'], ['7d', '7 ngày'], ['30d', '30 ngày'], ['month', 'Tháng này']];
+    return '<div class="date-filter" role="group" aria-label="Lọc theo khoảng thời gian">' +
+      '<label class="date-filter__field"><span>Theo</span><select class="select select--sm" id="admin-pat-date-field">' +
+        '<option value="created"' + (field === 'created' ? ' selected' : '') + '>Ngày tạo hồ sơ</option>' +
+        '<option value="visit"' + (field === 'visit' ? ' selected' : '') + '>Ngày khám</option>' +
+      '</select></label>' +
+      '<label class="date-filter__field"><span>Từ ngày</span><input type="date" class="input input--sm" id="admin-pat-date-from" value="' + esc(ap.dateFrom || '') + '"' + (ap.dateTo ? ' max="' + esc(ap.dateTo) + '"' : '') + '></label>' +
+      '<label class="date-filter__field"><span>Đến ngày</span><input type="date" class="input input--sm" id="admin-pat-date-to" value="' + esc(ap.dateTo || '') + '"' + (ap.dateFrom ? ' min="' + esc(ap.dateFrom) + '"' : '') + '></label>' +
+      '<div class="date-filter__presets">' + presets.map(function (pr) {
+        const range = adminPatientDatePreset(pr[0]);
+        const on = ap.dateFrom === range[0] && ap.dateTo === range[1];
+        return '<button type="button" class="filter-pill' + (on ? ' is-active' : '') + '" data-admin-pat-date-preset="' + pr[0] + '">' + pr[1] + '</button>';
+      }).join('') +
+      (active ? '<button type="button" class="btn btn--ghost btn--sm" data-admin-pat-date-preset="clear">Xóa lọc thời gian</button>' : '') +
+      '</div>' +
+      (active ? '<p class="date-filter__summary cell-sub">' + (field === 'visit' ? 'Hồ sơ có lượt khám' : 'Hồ sơ tạo') +
+        (ap.dateFrom ? ' từ <strong>' + esc(formatIsoDateVi(ap.dateFrom)) + '</strong>' : '') +
+        (ap.dateTo ? ' đến <strong>' + esc(formatIsoDateVi(ap.dateTo)) + '</strong>' : '') +
+        ': <strong>' + esc((ap.pagination && ap.pagination.totalItems) || 0) + '</strong> hồ sơ.</p>' : '') +
+    '</div>';
+  }
+
+  function formatIsoDateVi(iso) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
+    return m ? m[3] + '/' + m[2] + '/' + m[1] : String(iso || '');
+  }
+
+  async function applyAdminPatientDates(from, to, field) {
+    const ap = state.adminPatients;
+    ap.dateFrom = from || '';
+    ap.dateTo = to || '';
+    if (field) ap.dateField = field;
+    if (ap.dateFrom && ap.dateTo && ap.dateFrom > ap.dateTo) {
+      toast('Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.', 'error');
+      return;
+    }
+    if (ap.pagination) ap.pagination.page = 1;
+    await loadAdminPatients();
+  }
+
   function renderAdminPatients() {
     const ap = state.adminPatients;
     const activeTab = ap.activeTab === 'requests' ? 'requests' : 'records';
@@ -10741,12 +10857,16 @@
           return '<button type="button" class="btn btn--primary btn--sm" data-admin-pat-action="active" data-pat-id="' + esc(p.id) + '">' + ICONS.refresh + ' Khôi phục</button>';
         };
 
+        const selected = ap.selected || {};
+        const selCount = ap.items.filter(function (p) { return selected[p.id]; }).length;
+        const allOnPage = selCount > 0 && selCount === ap.items.length;
         const rows = ap.items.map(function (p) {
           const pendHtml = p.pendingRequestCount > 0
             ? '<button type="button" class="badge badge--warn badge--link badge--xs" data-admin-patients-tab="requests">' + esc(p.pendingRequestCount) + ' chờ duyệt</button>'
             : '<span class="cell-sub">—</span>';
           return (
-            '<tr data-admin-patient-id="' + esc(p.id) + '" data-admin-patient-status="' + esc(p.recordStatus) + '">' +
+            '<tr data-admin-patient-id="' + esc(p.id) + '" data-admin-patient-status="' + esc(p.recordStatus) + '"' + (selected[p.id] ? ' class="is-selected"' : '') + '>' +
+              '<td class="cell-check"><input type="checkbox" data-admin-pat-select="' + esc(p.id) + '" aria-label="Chọn hồ sơ ' + esc(p.patientCode) + '"' + (selected[p.id] ? ' checked' : '') + '></td>' +
               '<td><div class="cell-primary mono">' + esc(p.patientCode) + '</div><div class="cell-sub">' + esc(p.fullName) + '</div></td>' +
               '<td><div>' + esc(formatSex(p.sex)) + '</div><div class="cell-sub">' + esc(formatBirthPrecision(p)) + '</div></td>' +
               '<td><div>' + (p.externalPatientCode ? renderHisCodeInline(p.externalPatientCode, '') : '<span class="mono">—</span>') + '</div>' + (p.cccd ? '<div class="cell-sub mono">CCCD: ' + esc(p.cccd) + '</div>' : '') + '</td>' +
@@ -10760,9 +10880,10 @@
 
         const cards = ap.items.map(function (p) {
           return (
-            '<article class="record-card" data-admin-patient-card-id="' + esc(p.id) + '">' +
+            '<article class="record-card' + (selected[p.id] ? ' is-selected' : '') + '" data-admin-patient-card-id="' + esc(p.id) + '">' +
               '<div class="record-card__top">' +
-                '<div><div class="cell-primary mono">' + esc(p.patientCode) + '</div><div class="cell-sub">' + esc(p.fullName) + '</div></div>' +
+                '<label class="record-card__check"><input type="checkbox" data-admin-pat-select="' + esc(p.id) + '" aria-label="Chọn hồ sơ ' + esc(p.patientCode) + '"' + (selected[p.id] ? ' checked' : '') + '>' +
+                '<div><div class="cell-primary mono">' + esc(p.patientCode) + '</div><div class="cell-sub">' + esc(p.fullName) + '</div></div></label>' +
                 formatRecordStatusBadge(p.recordStatus, true) +
               '</div>' +
               '<div class="record-card__meta">' +
@@ -10782,7 +10903,10 @@
           : '';
 
         listHtml =
-          '<div class="card"><div class="table-wrap"><table class="data-table" data-admin-patients-table="true"><thead><tr><th>Mã BN &amp; Họ tên</th><th>Giới tính &amp; Ngày sinh</th><th>Mã HIS / CCCD</th><th>Trạng thái hồ sơ</th><th>Lượt khám</th><th>Yêu cầu chờ</th><th style="text-align:right;">Thao tác</th></tr></thead><tbody>' + rows + '</tbody></table></div></div>' +
+          renderAdminPatientBulkBar(ap) +
+          '<label class="bulk-select-all mobile-only"><input type="checkbox" data-admin-pat-select-all="1"' + (allOnPage ? ' checked' : '') + '> Chọn tất cả trên trang</label>' +
+          '<div class="card"><div class="table-wrap"><table class="data-table" data-admin-patients-table="true"><thead><tr>' +
+          '<th class="cell-check"><input type="checkbox" data-admin-pat-select-all="1" aria-label="Chọn tất cả hồ sơ trên trang"' + (allOnPage ? ' checked' : '') + '></th><th>Mã BN &amp; Họ tên</th><th>Giới tính &amp; Ngày sinh</th><th>Mã HIS / CCCD</th><th>Trạng thái hồ sơ</th><th>Lượt khám</th><th>Yêu cầu chờ</th><th style="text-align:right;">Thao tác</th></tr></thead><tbody>' + rows + '</tbody></table></div></div>' +
           '<div class="mobile-cards">' + cards + '</div>' +
           pagerHtml;
       }
@@ -10792,6 +10916,7 @@
           '<div class="search-box"><span class="search-box__icon">' + ICONS.search + '</span><input type="search" id="admin-patients-search" class="input" placeholder="Tìm theo mã BN, họ tên, mã HIS hoặc CCCD..." value="' + esc(ap.q) + '"></div>' +
           '<div class="filter-pills" role="group" aria-label="Lọc trạng thái hồ sơ">' + statusFilters + '</div>' +
         '</div>' +
+        renderAdminPatientDateFilter(ap) +
         listHtml;
     } else {
       let reqHtml = '';
@@ -11413,6 +11538,56 @@
     }
   }
 
+  /* Lý do soạn sẵn cho các ô lý do bắt buộc: bấm để điền, vẫn sửa tay được. */
+  const REASON_PRESETS = {
+    'patient-archived': ['Hồ sơ tạo trùng, đã gộp vào hồ sơ khác', 'Hồ sơ tạo nhầm hoặc dùng để thử nghiệm', 'Bệnh nhân đã chuyển viện / chuyển tuyến', 'Bệnh nhân đã tử vong', 'Kết thúc theo dõi, lưu trữ theo quy định'],
+    'patient-locked': ['Đang rà soát, đối chiếu thông tin hành chính', 'Nghi trùng hồ sơ, tạm khóa chờ xác minh', 'Tạm khóa theo yêu cầu của khoa'],
+    'patient-active': ['Đã xác minh xong thông tin hồ sơ', 'Lưu trữ / khóa nhầm, khôi phục lại', 'Bệnh nhân quay lại tái khám'],
+    'record-request-delete': ['Hồ sơ tạo trùng với hồ sơ đã có', 'Tạo nhầm bệnh nhân', 'Hồ sơ dùng để thử nghiệm'],
+    'record-request-lock': ['Thông tin hành chính cần xác minh lại', 'Nghi trùng hồ sơ, cần kiểm tra', 'Bệnh nhân yêu cầu tạm dừng theo dõi'],
+    'record-request-reject': ['Chưa đủ căn cứ để thực hiện yêu cầu', 'Hồ sơ đang có lượt khám điều trị', 'Cần bổ sung thông tin chi tiết hơn'],
+    'pw-reset-reject': ['Không xác minh được danh tính người yêu cầu', 'Tài khoản không tồn tại hoặc đã khóa', 'Yêu cầu trùng, đã cấp mã trước đó'],
+    'account-reset-pw': ['Người dùng quên mật khẩu, đã xác minh danh tính', 'Nghi lộ mật khẩu, cần cấp lại', 'Mã thiết lập trước đã hết hạn'],
+    'account-lock': ['Nhân sự nghỉ việc / chuyển công tác', 'Nghi tài khoản bị lộ, tạm khóa', 'Tạm khóa theo yêu cầu quản lý'],
+    'account-unlock': ['Nhân sự quay lại làm việc', 'Đã xác minh, mở khóa lại', 'Khóa nhầm, mở lại'],
+    'account-create': ['Cấp tài khoản cho nhân sự mới', 'Cấp tài khoản theo phân công của khoa', 'Tạo tài khoản dùng thử nghiệm'],
+    'account-edit': ['Cập nhật họ tên theo hồ sơ nhân sự', 'Đổi vai trò theo phân công mới', 'Điều chỉnh theo yêu cầu quản lý'],
+    'visit-revision': ['Bổ sung kết quả xét nghiệm mới trả', 'Sửa sai sót khi nhập liệu', 'Cập nhật chẩn đoán sau hội chẩn'],
+    'workflow-manual': ['Bổ sung dữ liệu lâm sàng AI chưa ghi nhận', 'Kết quả AI chưa phù hợp bệnh cảnh lâm sàng', 'Điều chỉnh theo hội chẩn chuyên khoa', 'Theo khuyến cáo hướng dẫn điều trị hiện hành'],
+    'm4-agree': ['Đã cân nhắc lợi ích – nguy cơ, tiếp tục và theo dõi sát', 'Đã điều chỉnh liều phù hợp chức năng thận', 'Sẽ theo dõi kali, creatinin máu định kỳ'],
+    'm4-disagree': ['Cảnh báo không phù hợp tình trạng hiện tại của bệnh nhân', 'Thuốc đã ngừng / không dùng trên thực tế', 'Bệnh nhân đã dung nạp tốt thuốc này trước đây'],
+    'm3-unselected': ['Có chống chỉ định', 'Không dung nạp / tác dụng phụ trước đây', 'Đang dùng thuốc cùng nhóm tương đương', 'Chưa đủ chỉ định ở thời điểm này', 'Bệnh nhân từ chối']
+  };
+
+  // selector: CSS selector of the field the chips fill.
+  function renderReasonPresets(key, selector, disabled) {
+    const list = REASON_PRESETS[key] || [];
+    if (!list.length) return '';
+    return '<div class="reason-presets" role="group" aria-label="Lý do soạn sẵn">' +
+      '<span class="reason-presets__label">Chọn nhanh:</span>' +
+      list.map(function (text) {
+        return '<button type="button" class="reason-chip" data-reason-preset="' + esc(text) + '" data-reason-target="' + esc(selector) + '"' + (disabled ? ' disabled' : '') + '>' + esc(text) + '</button>';
+      }).join('') + '</div>';
+  }
+
+  document.addEventListener('click', function (ev) {
+    const chip = ev.target.closest && ev.target.closest('[data-reason-preset]');
+    if (!chip) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    const field = document.querySelector(chip.getAttribute('data-reason-target'));
+    if (!field || field.disabled) return;
+    const text = chip.getAttribute('data-reason-preset');
+    const cur = String(field.value || '').trim();
+    // Empty or untouched preset → replace; typed text → append, never duplicate.
+    const isPreset = Object.keys(REASON_PRESETS).some(function (k) { return REASON_PRESETS[k].indexOf(cur) >= 0; });
+    if (!cur || isPreset) field.value = text;
+    else if (cur.indexOf(text) < 0) field.value = cur.replace(/[;.,\s]+$/, '') + '; ' + text;
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    field.focus();
+    try { field.setSelectionRange(field.value.length, field.value.length); } catch (_e) {}
+  }, true);
+
   function renderModal() {
     const backdrop = document.getElementById('modal-backdrop');
     const dialog = document.getElementById('modal-dialog');
@@ -11553,7 +11728,7 @@
         '<div class="modal__body">' +
           '<div class="banner banner--info" style="margin-bottom:0;"><div class="banner__main">' + ICONS.shield + '<div><p class="banner__desc">Bản đã xác nhận trước đó được giữ nguyên trong lịch sử. Thao tác này mở bản sửa mới kèm lý do chỉnh sửa.</p></div></div></div>' +
           (m.error ? '<div class="banner banner--error"><div class="banner__main">' + ICONS.alert + '<div><p class="banner__desc">' + esc(m.error) + '</p></div></div></div>' : '') +
-          '<div class="field"><label class="field__label" for="mr-reason">Lý do chỉnh sửa / bổ sung kết quả *</label><textarea id="mr-reason" class="textarea" placeholder="VD: Bổ sung kết quả NT-proBNP vừa trả từ khoa xét nghiệm (tối thiểu 5 ký tự)">' + esc(m.reason || '') + '</textarea></div>' +
+          '<div class="field"><label class="field__label" for="mr-reason">Lý do chỉnh sửa / bổ sung kết quả *</label><textarea id="mr-reason" class="textarea" placeholder="VD: Bổ sung kết quả NT-proBNP vừa trả từ khoa xét nghiệm (tối thiểu 5 ký tự)">' + esc(m.reason || '') + '</textarea>' + renderReasonPresets('visit-revision', '#mr-reason') + '</div>' +
         '</div>' +
         '<div class="modal__foot">' +
           '<button type="button" class="btn btn--secondary" data-action="close-modal">Hủy</button>' +
@@ -11587,7 +11762,7 @@
               '<option value="nurse"' + (d.role === 'nurse' ? ' selected' : '') + '>Nhân viên y tế (tiếp nhận &amp; sinh hiệu)</option>' +
               '<option value="admin"' + (d.role === 'admin' ? ' selected' : '') + '>Quản trị viên (tách biệt khỏi bệnh án)</option>' +
             '</select></div>' +
-            '<div class="field"><label class="field__label" for="mu-reason">Lý do tạo / cập nhật (ghi vào Nhật ký hệ thống) *</label><input id="mu-reason" class="input" value="' + esc(d.reason) + '" placeholder="VD: Cấp tài khoản bác sĩ khoa Tim mạch mới tiếp nhận"></div>' +
+            '<div class="field"><label class="field__label" for="mu-reason">Lý do tạo / cập nhật (ghi vào Nhật ký hệ thống) *</label><input id="mu-reason" class="input" value="' + esc(d.reason) + '" placeholder="VD: Cấp tài khoản bác sĩ khoa Tim mạch mới tiếp nhận">' + renderReasonPresets(m.userId ? 'account-edit' : 'account-create', '#mu-reason') + '</div>' +
           '</div>' +
           '<div class="modal__foot">' +
             '<button type="button" class="btn btn--secondary" data-action="close-modal">Hủy</button>' +
@@ -11619,7 +11794,7 @@
         '<div class="modal__body">' +
           '<p>' + esc(m.desc) + '</p>' +
           (m.error ? '<div class="banner banner--error"><div class="banner__main">' + ICONS.alert + '<div><p class="banner__desc">' + esc(m.error) + '</p></div></div></div>' : '') +
-          '<div class="field"><label class="field__label" for="mua-reason">Lý do thao tác (ghi nhật ký kiểm toán) *</label><input id="mua-reason" class="input" value="' + esc(m.reason || '') + '" placeholder="Nhập lý do tối thiểu 3 ký tự..."></div>' +
+          '<div class="field"><label class="field__label" for="mua-reason">Lý do thao tác (ghi nhật ký kiểm toán) *</label><input id="mua-reason" class="input" value="' + esc(m.reason || '') + '" placeholder="Nhập lý do tối thiểu 3 ký tự...">' + renderReasonPresets(m.kind === 'reset-pw' ? 'account-reset-pw' : (m.user && m.user.isActive ? 'account-lock' : 'account-unlock'), '#mua-reason') + '</div>' +
         '</div>' +
         '<div class="modal__foot">' +
           '<button type="button" class="btn btn--secondary" data-action="close-modal">Hủy</button>' +
@@ -11684,7 +11859,7 @@
         '<div class="modal__body">' +
           '<p>Từ chối yêu cầu cấp lại mật khẩu cho tên nhập <strong class="mono">' + esc(r.usernameEntered) + '</strong>.</p>' +
           (m.error ? '<div class="banner banner--error" role="alert"><div class="banner__main">' + ICONS.alert + '<div><p class="banner__desc">' + esc(m.error) + '</p></div></div></div>' : '') +
-          '<div class="field"><label class="field__label" for="rjpr-note">Ghi chú từ chối (bắt buộc) *</label><textarea id="rjpr-note" class="textarea" maxlength="500" placeholder="VD: Không khớp tài khoản hoặc chưa xác minh được người yêu cầu (tối thiểu 3 ký tự)">' + esc(m.adminNote || '') + '</textarea></div>' +
+          '<div class="field"><label class="field__label" for="rjpr-note">Ghi chú từ chối (bắt buộc) *</label><textarea id="rjpr-note" class="textarea" maxlength="500" placeholder="VD: Không khớp tài khoản hoặc chưa xác minh được người yêu cầu (tối thiểu 3 ký tự)">' + esc(m.adminNote || '') + '</textarea>' + renderReasonPresets('pw-reset-reject', '#rjpr-note') + '</div>' +
         '</div>' +
         '<div class="modal__foot">' +
           '<button type="button" class="btn btn--secondary" data-action="close-modal">Hủy</button>' +
@@ -11703,7 +11878,7 @@
             ? 'Yêu cầu xóa (lưu trữ mềm): nếu Quản trị viên duyệt, hồ sơ sẽ ẩn khỏi danh sách làm việc thường ngày; dữ liệu và lịch sử lượt khám vẫn được bảo toàn và có thể khôi phục.'
             : 'Yêu cầu khóa hồ sơ: nếu Quản trị viên duyệt, hồ sơ sẽ không thể tạo lượt khám mới hay sửa hành chính cho tới khi được mở khóa.') + '</p></div></div></div>' +
           (m.error ? '<div class="banner banner--error" role="alert"><div class="banner__main">' + ICONS.alert + '<div><p class="banner__desc">' + esc(m.error) + '</p></div></div></div>' : '') +
-          '<div class="field"><label class="field__label" for="prr-reason">Lý do gửi yêu cầu (bắt buộc) *</label><textarea id="prr-reason" class="textarea" maxlength="500" placeholder="Nhập lý do rõ ràng (tối thiểu 3 ký tự)...">' + esc(m.reason || '') + '</textarea></div>' +
+          '<div class="field"><label class="field__label" for="prr-reason">Lý do gửi yêu cầu (bắt buộc) *</label><textarea id="prr-reason" class="textarea" maxlength="500" placeholder="Nhập lý do rõ ràng (tối thiểu 3 ký tự)...">' + esc(m.reason || '') + '</textarea>' + renderReasonPresets(isDel ? 'record-request-delete' : 'record-request-lock', '#prr-reason') + '</div>' +
         '</div>' +
         '<div class="modal__foot">' +
           '<button type="button" class="btn btn--secondary" data-action="close-modal">Hủy</button>' +
@@ -11739,12 +11914,39 @@
         '<div class="modal__body">' +
           '<p>Từ chối yêu cầu <strong>' + (r.requestType === 'delete' ? 'xóa (lưu trữ)' : 'khóa') + '</strong> hồ sơ <strong class="mono">' + esc(r.patientCode) + '</strong> · ' + esc(r.patientName) + '.</p>' +
           (m.error ? '<div class="banner banner--error" role="alert"><div class="banner__main">' + ICONS.alert + '<div><p class="banner__desc">' + esc(m.error) + '</p></div></div></div>' : '') +
-          '<div class="field"><label class="field__label" for="rjrr-note">Ghi chú từ chối (bắt buộc) *</label><textarea id="rjrr-note" class="textarea" maxlength="500" placeholder="Nhập lý do từ chối (tối thiểu 3 ký tự)...">' + esc(m.adminNote || '') + '</textarea></div>' +
+          '<div class="field"><label class="field__label" for="rjrr-note">Ghi chú từ chối (bắt buộc) *</label><textarea id="rjrr-note" class="textarea" maxlength="500" placeholder="Nhập lý do từ chối (tối thiểu 3 ký tự)...">' + esc(m.adminNote || '') + '</textarea>' + renderReasonPresets('record-request-reject', '#rjrr-note') + '</div>' +
         '</div>' +
         '<div class="modal__foot">' +
           '<button type="button" class="btn btn--secondary" data-action="close-modal">Hủy</button>' +
           demoButton('modal') +
           '<button type="button" class="btn btn--danger" data-action="submit-reject-record-request">Xác nhận từ chối</button>' +
+        '</div>';
+    }
+
+    if (m.type === 'admin-patient-bulk-status') {
+      const archiving = m.targetStatus === 'archived';
+      const list = m.patients.map(function (p) {
+        return '<li><span class="mono">' + esc(p.patientCode) + '</span> · ' + esc(p.fullName) + '</li>';
+      }).join('');
+      html =
+        '<div class="modal__head"><h2 class="modal__title" id="modal-title">' + (archiving ? 'Lưu trữ ' : 'Hủy lưu trữ ') + m.patients.length + ' hồ sơ bệnh nhân</h2><button type="button" class="icon-btn" data-action="close-modal" aria-label="Đóng">' + ICONS.x + '</button></div>' +
+        '<div class="modal__body">' +
+          '<div class="banner ' + (archiving ? 'banner--warn' : 'banner--info') + '" style="margin-bottom:0;"><div class="banner__main">' + ICONS.shield + '<div><p class="banner__desc">' +
+            (archiving
+              ? (m.doctor
+                  ? 'Các hồ sơ sẽ chuyển sang Đã lưu trữ: ẩn khỏi danh sách làm việc; dữ liệu và lịch sử lượt khám vẫn giữ nguyên. Xem lại ở bộ lọc "Đã lưu trữ" để hủy lưu trữ.'
+                  : 'Các hồ sơ sẽ chuyển sang Đã lưu trữ: ẩn khỏi danh sách NVYT và Bác sĩ; dữ liệu và lịch sử lượt khám vẫn giữ nguyên, có thể hủy lưu trữ.')
+              : 'Các hồ sơ sẽ trở lại Đang hoạt động và hiển thị bình thường cho các vai trò có quyền.') +
+          '</p></div></div></div>' +
+          '<ul class="bulk-list">' + list + '</ul>' +
+          (m.skipped && m.skipped.length ? '<p class="cell-sub">Bỏ qua ' + m.skipped.length + ' hồ sơ đã ở trạng thái này: ' + m.skipped.map(function (p) { return esc(p.patientCode); }).join(', ') + '.</p>' : '') +
+          (m.error ? '<div class="banner banner--error" role="alert"><div class="banner__main">' + ICONS.alert + '<div><p class="banner__desc">' + esc(m.error) + '</p></div></div></div>' : '') +
+          '<div class="field"><label class="field__label" for="apb-reason">Lý do thao tác (ghi Nhật ký hệ thống cho từng hồ sơ) *</label><textarea id="apb-reason" class="textarea" maxlength="500" placeholder="Nhập lý do tối thiểu 3 ký tự...">' + esc(m.reason || '') + '</textarea>' +
+            renderReasonPresets(archiving ? 'patient-archived' : 'patient-active', '#apb-reason') + '</div>' +
+        '</div>' +
+        '<div class="modal__foot">' +
+          '<button type="button" class="btn btn--secondary" data-action="close-modal">Hủy</button>' +
+          '<button type="button" class="btn ' + (archiving ? 'btn--danger' : 'btn--primary') + '" data-action="submit-admin-patient-bulk-status"' + (m.busy ? ' disabled' : '') + '>' + (archiving ? 'Lưu trữ ' : 'Hủy lưu trữ ') + m.patients.length + ' hồ sơ</button>' +
         '</div>';
     }
 
@@ -11766,7 +11968,7 @@
         '<div class="modal__body">' +
           '<div class="banner ' + (target === 'archived' ? 'banner--warn' : 'banner--info') + '" style="margin-bottom:0;"><div class="banner__main">' + ICONS.shield + '<div><p class="banner__title"><span class="mono">' + esc(p.patientCode) + '</span> · ' + esc(p.fullName) + '</p><p class="banner__desc">' + esc(desc) + '</p></div></div></div>' +
           (m.error ? '<div class="banner banner--error" role="alert"><div class="banner__main">' + ICONS.alert + '<div><p class="banner__desc">' + esc(m.error) + '</p></div></div></div>' : '') +
-          '<div class="field"><label class="field__label" for="aps-reason">Lý do thao tác (ghi Nhật ký hệ thống) *</label><textarea id="aps-reason" class="textarea" maxlength="500" placeholder="Nhập lý do tối thiểu 3 ký tự...">' + esc(m.reason || '') + '</textarea></div>' +
+          '<div class="field"><label class="field__label" for="aps-reason">Lý do thao tác (ghi Nhật ký hệ thống) *</label><textarea id="aps-reason" class="textarea" maxlength="500" placeholder="Nhập lý do tối thiểu 3 ký tự...">' + esc(m.reason || '') + '</textarea>' + renderReasonPresets('patient-' + target, '#aps-reason') + '</div>' +
         '</div>' +
         '<div class="modal__foot">' +
           '<button type="button" class="btn btn--secondary" data-action="close-modal">Hủy</button>' +
@@ -13756,8 +13958,22 @@
     }
 
     // Patient status filter
+    if (target.hasAttribute('data-patient-archived')) {
+      state.patients.archived = true;
+      state.patients.status = '';
+      await loadPatients();
+      return;
+    }
+    const docPatBulk = target.getAttribute('data-doc-pat-bulk');
+    if (docPatBulk) {
+      const sel = state.patients.selected || {};
+      const picked = state.patients.items.filter(function (it) { return sel[it.patient.id]; }).map(function (it) { return it.patient; });
+      if (picked.length) openModal({ type: 'admin-patient-bulk-status', doctor: true, targetStatus: docPatBulk, patients: picked, skipped: [], reason: '', error: '' });
+      return;
+    }
     const pStatus = target.getAttribute('data-patient-status');
     if (pStatus !== null) {
+      state.patients.archived = false;
       state.patients.status = pStatus;
       await loadPatients();
       return;
@@ -14288,6 +14504,22 @@
         state.adminPatients.pagination.page = nextP;
         await loadAdminPatients();
       }
+      return;
+    }
+    const datePreset = target.getAttribute('data-admin-pat-date-preset');
+    if (datePreset) {
+      const range = adminPatientDatePreset(datePreset);
+      await applyAdminPatientDates(range[0], range[1]);
+      return;
+    }
+    const adminPatBulk = target.getAttribute('data-admin-pat-bulk');
+    if (adminPatBulk) {
+      const picked = adminPatientSelection(state.adminPatients);
+      const willChange = picked.filter(function (p) {
+        return adminPatBulk === 'archived' ? (p.recordStatus || 'active') !== 'archived' : p.recordStatus === 'archived';
+      });
+      const skipped = picked.filter(function (p) { return willChange.indexOf(p) < 0; });
+      if (willChange.length) openModal({ type: 'admin-patient-bulk-status', targetStatus: adminPatBulk, patients: willChange, skipped: skipped, reason: '', error: '' });
       return;
     }
     const adminPatAction = target.getAttribute('data-admin-pat-action');
@@ -15201,6 +15433,50 @@
       await loadAdminPatients();
       return;
     }
+    if (action === 'clear-doc-pat-selection') {
+      state.patients.selected = {};
+      render();
+      return;
+    }
+    if (action === 'clear-admin-pat-selection') {
+      state.adminPatients.selected = {};
+      render();
+      return;
+    }
+    if (action === 'submit-admin-patient-bulk-status' && state.modal && state.modal.type === 'admin-patient-bulk-status') {
+      const m = state.modal;
+      const reason = ((document.getElementById('apb-reason') || {}).value || '').trim();
+      m.reason = reason;
+      if (reason.length < 3) {
+        m.error = 'Vui lòng nhập lý do thao tác (tối thiểu 3 ký tự).';
+        renderModal();
+        return;
+      }
+      m.busy = true;
+      m.error = '';
+      renderModal();
+      try {
+        const payload = {
+          patientIds: m.patients.map(function (p) { return p.id; }),
+          recordStatus: m.targetStatus,
+          reason: reason
+        };
+        const res = m.doctor
+          ? await api.doctorBulkUpdatePatientRecordStatus(payload)
+          : await api.adminBulkUpdatePatientRecordStatus(payload);
+        closeModal();
+        const done = (res.updated || []).length;
+        const skip = (res.skipped || []).length;
+        toast((m.targetStatus === 'archived' ? 'Đã lưu trữ ' : 'Đã hủy lưu trữ ') + done + ' hồ sơ' +
+          (skip ? ' (bỏ qua ' + skip + ': ' + res.skipped.map(function (x) { return (x.patientCode || '?') + ' – ' + x.reason; }).join('; ') + ')' : '') + '.', skip ? 'info' : 'success');
+        if (m.doctor) await loadPatients(); else await loadAdminPatients();
+      } catch (err) {
+        m.busy = false;
+        m.error = (err && err.detail) || 'Không thể cập nhật trạng thái các hồ sơ.';
+        renderModal();
+      }
+      return;
+    }
     if (action === 'submit-admin-patient-status' && state.modal && state.modal.type === 'admin-patient-status') {
       const m = state.modal;
       const reason = ((document.getElementById('aps-reason') || {}).value || '').trim();
@@ -16090,6 +16366,44 @@
         if (found) state.workflow.manualDraft.stage = found.stage;
         render();
       }
+      return;
+    }
+
+    if (t.id === 'admin-pat-date-from' || t.id === 'admin-pat-date-to' || t.id === 'admin-pat-date-field') {
+      const ap = state.adminPatients;
+      const from = t.id === 'admin-pat-date-from' ? t.value : ap.dateFrom;
+      const to = t.id === 'admin-pat-date-to' ? t.value : ap.dateTo;
+      const field = t.id === 'admin-pat-date-field' ? t.value : ap.dateField;
+      if (t.id === 'admin-pat-date-field' && !from && !to) { ap.dateField = field; render(); return; }
+      applyAdminPatientDates(from, to, field);
+      return;
+    }
+    const docSelect = t.getAttribute('data-doc-pat-select');
+    if (docSelect) {
+      const sel = state.patients.selected || (state.patients.selected = {});
+      if (t.checked) sel[docSelect] = true; else delete sel[docSelect];
+      render();
+      return;
+    }
+    if (t.hasAttribute('data-doc-pat-select-all')) {
+      const sel = {};
+      if (t.checked) state.patients.items.forEach(function (it) { sel[it.patient.id] = true; });
+      state.patients.selected = sel;
+      render();
+      return;
+    }
+    const patSelect = t.getAttribute('data-admin-pat-select');
+    if (patSelect) {
+      const sel = state.adminPatients.selected || (state.adminPatients.selected = {});
+      if (t.checked) sel[patSelect] = true; else delete sel[patSelect];
+      render();
+      return;
+    }
+    if (t.hasAttribute('data-admin-pat-select-all')) {
+      const sel = {};
+      if (t.checked) (state.adminPatients.items || []).forEach(function (p) { sel[p.id] = true; });
+      state.adminPatients.selected = sel;
+      render();
       return;
     }
 

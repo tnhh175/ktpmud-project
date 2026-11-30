@@ -300,9 +300,11 @@ paths:
           - enum:
             - active
             - locked
+            - archived
             type: string
           - type: 'null'
           title: Recordstatus
+          description: archived chỉ dành cho bác sĩ (hồ sơ đã lưu trữ của bệnh nhân mình phụ trách); NVYT nhận 422.
       - name: page
         in: query
         required: false
@@ -422,6 +424,38 @@ paths:
       - nurse
       - doctor
       description: 'Vai trò: nurse, doctor. '
+  /patients/record-status/bulk:
+    post:
+      operationId: doctorBulkUpdatePatientRecordStatus
+      summary: Bác sĩ lưu trữ / hủy lưu trữ hồ sơ bệnh nhân mình phụ trách
+      description: Chỉ áp dụng cho bệnh nhân có lượt khám bác sĩ đã nhận (đang khám hoặc hoàn thành) và chỉ chuyển active <-> archived. Hồ sơ bị khóa, không thuộc bác sĩ hoặc đã ở trạng thái đích được bỏ qua. Mỗi hồ sơ thay đổi ghi một dòng nhật ký.
+      tags: [Patients]
+      x-roles:
+      - doctor
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [patientIds, recordStatus, reason]
+              properties:
+                patientIds:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  items: {type: string, format: uuid}
+                recordStatus: {type: string, enum: [active, archived]}
+                reason: {type: string, minLength: 3, maxLength: 500}
+      responses:
+        '200':
+          description: Kết quả từng hồ sơ (cùng cấu trúc với adminBulkUpdatePatientRecordStatus)
+        '403':
+          description: Không phải bác sĩ hoặc thiếu quyền patients.update
+        '422':
+          description: Thiếu lý do hoặc danh sách hồ sơ không hợp lệ
   /patients/{patientId}:
     get:
       tags:
@@ -4047,6 +4081,25 @@ paths:
         schema:
           type: string
           enum: [active, locked, archived]
+      - name: dateField
+        in: query
+        description: Mốc thời gian để lọc - created (ngày tạo hồ sơ) hoặc visit (có lượt khám trong khoảng).
+        schema:
+          type: string
+          enum: [created, visit]
+          default: created
+      - name: dateFrom
+        in: query
+        description: Ngày bắt đầu (bao gồm), theo giờ Việt Nam UTC+7.
+        schema:
+          type: string
+          format: date
+      - name: dateTo
+        in: query
+        description: Ngày kết thúc (bao gồm), theo giờ Việt Nam UTC+7. Phải sau hoặc bằng dateFrom.
+        schema:
+          type: string
+          format: date
       - name: page
         in: query
         schema:
@@ -4063,6 +4116,8 @@ paths:
       responses:
         '200':
           description: Danh sách hồ sơ hành chính toàn hệ thống
+        '422':
+          description: dateFrom sau dateTo
         '403':
           description: RBAC_ROLE_FORBIDDEN
   /admin/patients/record-requests:
@@ -4155,6 +4210,61 @@ paths:
           description: RESOURCE_NOT_FOUND
         '409':
           description: REQUEST_ALREADY_HANDLED
+  /admin/patients/record-status/bulk:
+    post:
+      operationId: adminBulkUpdatePatientRecordStatus
+      summary: Lưu trữ / hủy lưu trữ nhiều hồ sơ bệnh nhân
+      description: Một giao dịch; hồ sơ đã ở trạng thái đích hoặc không tồn tại được bỏ qua. Mỗi hồ sơ thay đổi ghi một dòng nhật ký.
+      tags: [AdminPatients]
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [patientIds, recordStatus, reason]
+              properties:
+                patientIds:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  items: {type: string, format: uuid}
+                recordStatus: {type: string, enum: [active, locked, archived]}
+                reason: {type: string, minLength: 3, maxLength: 500}
+      responses:
+        '200':
+          description: Kết quả từng hồ sơ
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [recordStatus, updated, skipped]
+                properties:
+                  recordStatus: {type: string}
+                  updated:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: {type: string, format: uuid}
+                        patientCode: {type: string}
+                        fullName: {type: string}
+                        fromStatus: {type: string}
+                        toStatus: {type: string}
+                  skipped:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: {type: string}
+                        patientCode: {type: string, nullable: true}
+                        reason: {type: string}
+        '403':
+          description: Thiếu quyền quản lý trạng thái hồ sơ
+        '422':
+          description: Thiếu lý do hoặc danh sách hồ sơ không hợp lệ
   /admin/patients/{patientId}/record-status:
     patch:
       tags:

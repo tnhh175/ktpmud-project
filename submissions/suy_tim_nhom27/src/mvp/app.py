@@ -20,7 +20,7 @@ from psycopg_pool import ConnectionPool, PoolTimeout
 from starlette.exceptions import HTTPException as StarletteHTTPException
 import yaml
 
-from .admin import router as admin_router
+from .admin import clinical_router as admin_clinical_router, router as admin_router
 from .auth import bootstrap_seed_passwords, get_request_id, router as auth_router
 from .db import check_pool, create_pool, resolve_database_url
 from .models import ProblemError, problem_response
@@ -299,6 +299,7 @@ def create_app(
     app.include_router(visits_router)
     app.include_router(workflow_router)
     app.include_router(admin_router)
+    app.include_router(admin_clinical_router)
 
     cached_spec = _load_openapi_dict()
     if cached_spec:
