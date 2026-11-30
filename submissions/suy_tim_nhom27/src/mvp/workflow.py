@@ -490,6 +490,21 @@ def state(conn, visit, workflow, rules=None):
                 completedAt=to_iso(workflow['completed_at']),modules=modules,pendingSeriousAlertIds=pending)
 
 
+ACTION_PERMISSION={'run':'workflow.run','rerun':'workflow.run','edit':'workflow.edit'}
+
+
+def gate_actions(conn, principal, view):
+    """Hide actions the caller's current grants would reject, so the UI never offers a 403."""
+    if principal is None or principal.role not in ('doctor','nurse'):
+        return view
+    granted={}
+    for module in view['modules'].values():
+        module['availableActions']=[a for a in module['availableActions']
+            if granted.setdefault(ACTION_PERMISSION.get(a,'workflow.decide'),
+                is_granted(conn,principal.role,ACTION_PERMISSION.get(a,'workflow.decide')))]
+    return view
+
+
 def audit(conn, request, principal, action, visit_id, **detail):
     record_audit_log(conn,actor_user_id=principal.user_id,action=action,entity_type='visit',entity_id=visit_id,
       request_id=get_request_id(request),ip=get_client_ip(request),detail=detail)
@@ -719,7 +734,7 @@ def get_workflow(visitId:UUID,request:Request,response:Response,module:str|None=
     with request.app.state.pool.connection() as conn:
         visit=access(conn,visitId,principal)
         workflow=load(conn,visit,request=request,principal=principal)
-        view=state(conn,visit,workflow)
+        view=gate_actions(conn,principal,state(conn,visit,workflow))
         response.headers['ETag']='"'+str(workflow['row_version'])+'"'
         if module=='m4':
             latest,decisions=rows(conn,visitId)
@@ -1176,7 +1191,7 @@ def attach_visit_workflow(conn, visit_id, detail, request=None, principal=None):
                 valueText=None,valueDate=None,fieldOptionId=None,selectedOptions=[],unit=a.get('unit')))
     if principal is not None and not is_granted(conn, principal.role, 'workflow.read'):
         return
-    summary=state(conn,visit,workflow)
+    summary=gate_actions(conn,principal,state(conn,visit,workflow))
     # selected_medications belongs to the M3 decision, not an input to jump to.
     for module in summary['modules'].values():
         module['missingDecisionCodes']=[k for k in module['missingFieldCodes'] if k=='selected_medications']

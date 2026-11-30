@@ -249,9 +249,52 @@
     return role || '—';
   }
 
+  /* Quyền hiệu lực của phiên hiện tại (từ /auth/me). Thiếu danh sách (máy chủ cũ) thì dùng quyền mặc định theo vai trò. */
+  const PERMISSION_DEFAULT_ROLES = {
+    'accounts.manage': ['admin'], 'permissions.manage': ['admin'], 'forms.manage': ['admin'], 'audit.read': ['admin'],
+    'records.manage': ['admin'], 'care.manage': ['admin'],
+    'patients.read': ['doctor', 'nurse'], 'patients.create': ['doctor', 'nurse'], 'patients.update': ['doctor', 'nurse'],
+    'records.requests.write': ['nurse'], 'visits.create': ['nurse'], 'visits.mine': ['doctor'],
+    'visits.intake_list': ['nurse'], 'visits.read': ['doctor', 'nurse'], 'visits.submit': ['nurse'],
+    'queue.read': ['doctor'], 'visits.claim': ['doctor'], 'visits.review': ['doctor'], 'visits.confirm': ['doctor'],
+    'workflow.read': ['doctor'], 'workflow.run': ['doctor'], 'workflow.decide': ['doctor']
+  };
+  function hasPermission(code) {
+    const user = state.user;
+    if (!user) return false;
+    if (Array.isArray(user.permissions)) return user.permissions.indexOf(code) >= 0;
+    const roles = PERMISSION_DEFAULT_ROLES[code];
+    return roles ? roles.indexOf(user.role) >= 0 : user.role !== 'admin';
+  }
+  let lastPermissionRefresh = 0;
+  async function refreshPermissions(force) {
+    if (!state.user || !api.hasStoredToken() || (!force && Date.now() - lastPermissionRefresh < 2000)) return;
+    lastPermissionRefresh = Date.now();
+    try {
+      const fresh = await api.getCurrentUser();
+      if (state.user && fresh && String(fresh.id) === String(state.user.id)) {
+        state.user.permissions = fresh.permissions;
+        state.user.role = fresh.role;
+      }
+    } catch (_e) { /* 401 do lớp API xử lý; giữ nguyên quyền cũ */ }
+  }
+  const NO_PERMISSION_MESSAGE = 'Bạn không có quyền truy cập chức năng này.';
+  function routePermission(head, parts) {
+    if (head === 'queue') return 'queue.read';
+    if (head === 'my-visits') return 'visits.mine';
+    if (head === 'nurse') return parts[1] === 'visits' ? 'visits.intake_list' : 'patients.read';
+    if (head === 'patients') return 'patients.read';
+    if (head === 'visits') return parts[2] === 'review' ? 'visits.review' : (parts[2] === 'workflow' ? 'workflow.read' : 'visits.read');
+    if (head === 'admin') {
+      return { users: 'accounts.manage', permissions: 'permissions.manage', patients: 'records.manage',
+        forms: 'forms.manage', audit: 'audit.read' }[parts[1]] || null;
+    }
+    return null;
+  }
+
   function getHomeHashForRole(role) {
     if (role === 'admin') return '#/admin/users';
-    if (role === 'nurse') return '#/nurse/intake';
+    if (role === 'nurse') return !state.user || hasPermission('patients.read') ? '#/nurse/intake' : (hasPermission('queue.read') ? '#/queue' : '#/nurse/visits');
     if (role === 'pharmacist') return state.workflow.visitId ? ('#/visits/' + state.workflow.visitId + '/workflow') : '#/login';
     return '#/queue';
   }
@@ -1990,7 +2033,7 @@
   function startQueuePolling() {
     stopQueuePolling();
     queuePollTimer = global.setInterval(function () {
-      if (state.screen === 'queue' && state.user && state.user.role === 'doctor' && !state.queue.claimingId) {
+      if (state.screen === 'queue' && state.user && hasPermission('queue.read') && !state.queue.claimingId) {
         loadVisitQueue({ silent: true });
       }
     }, QUEUE_POLL_MS);
@@ -2366,9 +2409,13 @@
         const key = role + ':' + item.code;
         const change = p.changes[key];
         const checked = change ? change.granted : item.grants[role];
-        return '<td><input type="checkbox" data-role-permission="' + esc(key) + '" aria-label="' +
-          esc(formatRoleShort(role) + ' · ' + item.labelVi) + '"' + (checked ? ' checked' : '') +
-          (!item.editable[role] || p.busy ? ' disabled' : '') + '></td>';
+        const reason = !item.editable[role] ? ((item.lockedReason && item.lockedReason[role]) || 'Không thể thay đổi quyền này') : '';
+        return '<td class="' + (reason ? 'perm-cell perm-cell--locked' : 'perm-cell') + '"' + (reason ? ' title="' + esc(reason) + '"' : '') + '>' +
+          '<input type="checkbox" data-role-permission="' + esc(key) + '" aria-label="' +
+          esc(formatRoleShort(role) + ' · ' + item.labelVi) + (reason ? ' (đã khóa: ' + esc(reason) + ')' : '') + '"' + (checked ? ' checked' : '') +
+          (reason ? ' title="' + esc(reason) + '"' : '') +
+          (!item.editable[role] || p.busy ? ' disabled' : '') + '>' +
+          (reason ? '<span class="visually-hidden">' + esc(reason) + '</span>' : '') + '</td>';
       }).join('') + '</tr>';
     }).join('') : '';
     return renderShell('<span class="breadcrumbs__current">Phân quyền</span>',
@@ -2378,7 +2425,13 @@
       (p.busy || !Object.keys(p.changes).length ? ' disabled' : '') + '>Lưu phân quyền</button></div></div>' +
       (p.error ? '<p class="banner banner--error" role="alert">' + esc(p.error) + '</p>' : '') +
       (p.busy && !p.data ? '<p role="status">Đang tải phân quyền…</p>' : '') +
-      (p.data ? '<div class="card table-wrap"><table class="data-table"><thead><tr><th scope="col">Quyền</th>' +
+      (p.data ? '<ul class="perm-legend" aria-label="Chú giải ô bị khóa" style="margin:0 0 12px;padding-left:18px;font-size:13px;">' +
+        '<li>Ô xám (khóa) không chỉnh được; rê chuột vào ô để xem lý do.</li>' +
+        '<li>Quyền quản trị cốt lõi của Quản trị viên không thể thu hồi.</li>' +
+        '<li>Dữ liệu lâm sàng được tách biệt khỏi Quản trị viên (K8) nên không cấp được.</li>' +
+        '<li>Quyền ngoài phạm vi chuyên môn của vai trò không cấp được.</li>' +
+        '<li>Thay đổi có hiệu lực ngay ở máy chủ và được ghi vào nhật ký hệ thống.</li></ul>' +
+        '<div class="card table-wrap"><table class="data-table"><thead><tr><th scope="col">Quyền</th>' +
       columns.map(function (role) { return '<th scope="col">' + esc(formatRoleShort(role)) + '</th>'; }).join('') +
       '</tr></thead><tbody>' + rows + '</tbody></table></div>' : ''));
   }
@@ -2403,6 +2456,7 @@
     state.mobileMenuOpen = false;
 
     if (parts[0] !== 'queue') stopQueuePolling();
+    if (state.user) await refreshPermissions();
 
     if (!state.user) {
       stopQueuePolling();
@@ -2430,6 +2484,15 @@
       return;
     }
 
+    // Quyền hiệu lực: tuyến cần quyền mà tài khoản chưa được cấp thì báo thân thiện, không để lỗi 403 thô.
+    const neededPermission = role === 'pharmacist' ? null : routePermission(head, parts);
+    if (neededPermission && !hasPermission(neededPermission) && !(role === 'admin' && head !== 'admin')) {
+      state.screen = 'forbidden';
+      state.forbiddenReason = NO_PERMISSION_MESSAGE;
+      render();
+      return;
+    }
+
     // Nurse routes (#/nurse/intake, #/nurse/visits)
     if (head === 'nurse') {
       if (role !== 'nurse') {
@@ -2450,7 +2513,7 @@
 
     // Doctor queue & my-visits routes
     if (head === 'queue' || head === 'my-visits') {
-      if (role !== 'doctor') {
+      if (role !== 'doctor' && !(role === 'nurse' && head === 'queue' && hasPermission('queue.read'))) {
         state.screen = 'forbidden';
         state.forbiddenReason = role === 'nurse'
           ? 'Tài khoản Nhân viên y tế không có quyền truy cập Hàng chờ bác sĩ hoặc Lượt khám của bác sĩ.'
@@ -3637,7 +3700,7 @@
     const isNurse = u.role === 'nurse';
     const collapsed = Boolean(state.sidebarCollapsed);
     const queueCount = state.queue && Array.isArray(state.queue.items) ? state.queue.items.length : 0;
-    const navItems = isAdmin
+    const navItems = (isAdmin
       ? [
           { id: 'admin-accounts', hash: '#/admin/users', label: 'Tài khoản & Quyền', icon: ICONS.users, count: Number((state.adminBadges && state.adminBadges.pwResetPending) || 0) },
           { id: 'admin-permissions', hash: '#/admin/permissions', label: 'Phân quyền', icon: ICONS.shield },
@@ -3652,13 +3715,18 @@
           : (isNurse
               ? [
                   { id: 'nurse-intake', hash: '#/nurse/intake', label: 'Tiếp nhận', icon: ICONS.userPlus },
-                  { id: 'nurse-visits', hash: '#/nurse/visits', label: 'Lượt đã gửi', icon: ICONS.clock }
+                  { id: 'nurse-visits', hash: '#/nurse/visits', label: 'Lượt đã gửi', icon: ICONS.clock },
+                  { id: 'queue', hash: '#/queue', label: 'Hàng chờ lượt khám', icon: ICONS.clock, count: queueCount }
                 ]
               : [
                   { id: 'queue', hash: '#/queue', label: 'Hàng chờ lượt khám', icon: ICONS.clock, count: queueCount },
                   { id: 'my-visits', hash: '#/my-visits', label: 'Lượt khám của tôi', icon: ICONS.fileText },
                   { id: 'patients', hash: '#/patients', label: 'Bệnh nhân của tôi', icon: ICONS.users }
-                ]));
+                ]))).filter(function (item) {
+      const navParts = item.hash.replace(/^#\//, '').split('/');
+      const needed = routePermission(navParts[0], navParts);
+      return isPharmacist || !needed || hasPermission(needed);
+    });
 
     const navHtml = navItems.map(function (item) {
       let active = state.screen === item.id;
@@ -3692,6 +3760,7 @@
             '<nav class="sidebar__nav">' + navHtml + '</nav>' +
           '</div>' +
           '<div class="sidebar__user">' +
+            renderSidebarDemoButton() +
             '<button type="button" class="user-chip" data-action="toggle-account-menu" aria-label="Tài khoản: ' + esc(u.fullName) + '" aria-haspopup="menu" aria-expanded="false" aria-controls="account-menu" title="' + esc(u.fullName + ' (' + roleLabel + ')') + '">' +
               '<span class="user-chip__avatar">' + esc(getInitials(u.fullName)) + '</span>' +
               '<span class="user-chip__meta">' +
@@ -3714,6 +3783,7 @@
           '</div>' +
           '<div id="mobile-navigation" class="mobile-drawer' + (state.mobileMenuOpen ? ' is-open' : '') + '">' +
             '<nav class="sidebar__nav">' + navHtml + '</nav>' +
+            renderSidebarDemoButton() +
           '</div>' +
           '<header class="topbar">' +
             '<div class="topbar__left">' +
@@ -3837,7 +3907,7 @@
           '<p class="empty-state__desc">' + ((hasQ || hasStatusFilter) ? 'Thử thay đổi bộ lọc trạng thái, kiểm tra lại mã BN, họ tên, số CCCD hoặc mã HIS.' : 'Bấm "Tạo hồ sơ bệnh nhân" để tiếp nhận người bệnh đầu tiên.') + '</p>' +
           '<div class="empty-state__actions">' +
             (hasStatusFilter ? '<button type="button" class="btn btn--secondary" data-nurse-intake-status="">Xem tất cả trạng thái</button>' : '') +
-            '<button type="button" class="btn btn--primary" data-action="open-create-patient">' + ICONS.plus + ' Tạo hồ sơ bệnh nhân</button>' +
+            (hasPermission('patients.create') ? '<button type="button" class="btn btn--primary" data-action="open-create-patient">' + ICONS.plus + ' Tạo hồ sơ bệnh nhân</button>' : '') +
           '</div>' +
         '</div>';
     } else {
@@ -3897,7 +3967,7 @@
         '<div><h1 class="page-head__title">Tiếp nhận bệnh nhân</h1><p class="page-head__sub">Tìm hoặc tạo hồ sơ, tạo lượt khám và gửi vào hàng chờ bác sĩ.</p></div>' +
         '<div class="page-head__actions">' +
           '<button type="button" class="btn btn--secondary" data-nav="#/nurse/visits">' + ICONS.clock + ' Lượt đã gửi</button>' +
-          '<button type="button" class="btn btn--primary" data-action="open-create-patient">' + ICONS.plus + ' Tạo hồ sơ bệnh nhân</button>' +
+          (hasPermission('patients.create') ? '<button type="button" class="btn btn--primary" data-action="open-create-patient">' + ICONS.plus + ' Tạo hồ sơ bệnh nhân</button>' : '') +
         '</div>' +
       '</div>' +
       '<div class="toolbar">' +
@@ -3950,7 +4020,7 @@
               (st === 'intake'
                 ? '<button type="button" class="btn btn--primary btn--sm" data-nav="#/visits/' + esc(vid) + '">Tiếp tục nhập</button>'
                 : '<button type="button" class="btn btn--secondary btn--sm" data-nav="#/visits/' + esc(vid) + '">Xem</button>' +
-                  (isWaiting ? '<button type="button" class="btn btn--danger-outline btn--sm' + (isWithdrawing ? ' is-loading' : '') + '" data-withdraw-visit="' + esc(vid) + '"' + (isWithdrawing ? ' disabled' : '') + '>' + (isWithdrawing ? 'Đang rút...' : 'Rút lại') + '</button>' : '')) +
+                  (isWaiting && hasPermission('visits.submit') ? '<button type="button" class="btn btn--danger-outline btn--sm' + (isWithdrawing ? ' is-loading' : '') + '" data-withdraw-visit="' + esc(vid) + '"' + (isWithdrawing ? ' disabled' : '') + '>' + (isWithdrawing ? 'Đang rút...' : 'Rút lại') + '</button>' : '')) +
             '</div></td>' +
           '</tr>'
         );
@@ -3976,7 +4046,7 @@
               (st === 'intake'
                 ? '<button type="button" class="btn btn--primary btn--sm" style="flex:1;" data-nav="#/visits/' + esc(vid) + '">Tiếp tục nhập</button>'
                 : '<button type="button" class="btn btn--secondary btn--sm" style="flex:1;" data-nav="#/visits/' + esc(vid) + '">Xem</button>' +
-                  (isWaiting ? '<button type="button" class="btn btn--danger-outline btn--sm" data-withdraw-visit="' + esc(vid) + '"' + (isWithdrawing ? ' disabled' : '') + '>Rút lại</button>' : '')) +
+                  (isWaiting && hasPermission('visits.submit') ? '<button type="button" class="btn btn--danger-outline btn--sm" data-withdraw-visit="' + esc(vid) + '"' + (isWithdrawing ? ' disabled' : '') + '>Rút lại</button>' : '')) +
             '</div>' +
           '</article>'
         );
@@ -4006,6 +4076,7 @@
      ------------------------------------------------------------------------ */
   function renderVisitQueue() {
     const qs = state.queue;
+    const canClaim = hasPermission('visits.claim');
     let listHtml = '';
     if (qs.loading && qs.items.length === 0) {
       listHtml = '<div class="skeleton-stack"><div class="skeleton-bar"></div><div class="skeleton-card"></div><div class="skeleton-card"></div></div>';
@@ -4031,7 +4102,7 @@
             '<td>' + esc(it.submittedByName || 'Nhân viên y tế') + '</td>' +
             '<td>' + formatQueueVitalsSummary(it.vitals) + '</td>' +
             '<td style="text-align:right;white-space:nowrap;">' +
-              '<button type="button" class="btn btn--primary btn--sm' + (claiming ? ' is-loading' : '') + '" data-claim-visit="' + esc(vid) + '"' + (claiming ? ' disabled' : '') + '>' + (claiming ? 'Đang nhận...' : 'Nhận') + '</button>' +
+              (canClaim ? '<button type="button" class="btn btn--primary btn--sm' + (claiming ? ' is-loading' : '') + '" data-claim-visit="' + esc(vid) + '"' + (claiming ? ' disabled' : '') + '>' + (claiming ? 'Đang nhận...' : 'Nhận') + '</button>' : '<span class="cell-sub">Chỉ xem</span>') +
             '</td>' +
           '</tr>'
         );
@@ -4052,19 +4123,19 @@
               '<div><span class="record-card__label">Người gửi</span>' + esc(it.submittedByName || 'Nhân viên y tế') + '</div>' +
             '</div>' +
             '<div style="margin-bottom:10px;">' + formatQueueVitalsSummary(it.vitals) + '</div>' +
-            '<button type="button" class="btn btn--primary btn--sm btn--full' + (claiming ? ' is-loading' : '') + '" data-claim-visit="' + esc(vid) + '"' + (claiming ? ' disabled' : '') + '>' + (claiming ? 'Đang nhận...' : 'Nhận lượt khám') + '</button>' +
+            (canClaim ? '<button type="button" class="btn btn--primary btn--sm btn--full' + (claiming ? ' is-loading' : '') + '" data-claim-visit="' + esc(vid) + '"' + (claiming ? ' disabled' : '') + '>' + (claiming ? 'Đang nhận...' : 'Nhận lượt khám') + '</button>' : '') +
           '</article>'
         );
       }).join('');
 
       listHtml =
-        '<div class="card"><div class="table-wrap"><table class="data-table"><thead><tr><th>Mã lượt khám</th><th>Bệnh nhân</th><th>Tuổi / Giới</th><th>Thời điểm gửi</th><th>Người gửi</th><th>Sinh hiệu tóm tắt</th><th style="text-align:right;">Thao tác</th></tr></thead><tbody>' + rows + '</tbody></table></div></div>' +
+        '<div class="card"><div class="table-wrap"><table class="data-table"><thead><tr><th>Mã lượt khám</th><th>Bệnh nhân</th><th>Tuổi / Giới</th><th>Thời điểm gửi</th><th>Người gửi</th><th>Sinh hiệu tóm tắt</th><th style="text-align:right;">' + (canClaim ? 'Thao tác' : 'Ghi chú') + '</th></tr></thead><tbody>' + rows + '</tbody></table></div></div>' +
         '<div class="mobile-cards">' + cards + '</div>';
     }
 
     const body =
       '<div class="page-head">' +
-        '<div><h1 class="page-head__title">Hàng chờ lượt khám</h1><p class="page-head__sub">Lượt cũ nhất ở trên cùng. Bấm <strong>Nhận</strong> để bắt đầu khám.</p></div>' +
+        '<div><h1 class="page-head__title">Hàng chờ lượt khám</h1><p class="page-head__sub">' + (canClaim ? 'Lượt cũ nhất ở trên cùng. Bấm <strong>Nhận</strong> để bắt đầu khám.' : 'Lượt cũ nhất ở trên cùng. Bạn chỉ xem được hàng chờ, không nhận lượt khám.') + '</p></div>' +
         '<div class="page-head__actions">' +
           '<span class="badge badge--neutral" data-queue-refresh-meta="1">' + ICONS.clock + ' Tự làm mới 15 giây' + (qs.lastUpdatedAt ? ' · ' + esc(formatDateTime(qs.lastUpdatedAt)) : '') + '</span>' +
           '<button type="button" class="btn btn--secondary btn--sm" data-action="reload-queue">' + ICONS.refresh + ' Làm mới</button>' +
@@ -4188,7 +4259,7 @@
             : 'Nhận một lượt từ hàng chờ để bắt đầu.') + '</p>' +
           '<div class="empty-state__actions">' +
             '<button type="button" class="btn btn--secondary" data-nav="#/queue">' + ICONS.clock + ' Mở Hàng chờ lượt khám</button>' +
-            '<button type="button" class="btn btn--primary" data-action="open-create-patient">' + ICONS.plus + ' Tạo hồ sơ bệnh nhân</button>' +
+            (hasPermission('patients.create') ? '<button type="button" class="btn btn--primary" data-action="open-create-patient">' + ICONS.plus + ' Tạo hồ sơ bệnh nhân</button>' : '') +
           '</div>' +
         '</div>';
     } else {
@@ -4237,7 +4308,7 @@
       '<div class="page-head">' +
         '<div><h1 class="page-head__title">Bệnh nhân của tôi</h1><p class="page-head__sub">Danh sách hồ sơ bệnh nhân bạn đang hoặc đã xử lý lượt khám.</p></div>' +
         '<div class="page-head__actions">' +
-          '<button type="button" class="btn btn--primary" data-action="open-create-patient">' + ICONS.plus + ' Tạo hồ sơ bệnh nhân</button>' +
+          (hasPermission('patients.create') ? '<button type="button" class="btn btn--primary" data-action="open-create-patient">' + ICONS.plus + ' Tạo hồ sơ bệnh nhân</button>' : '') +
         '</div>' +
       '</div>' +
       '<div class="toolbar">' +
@@ -4462,7 +4533,8 @@
     const hasPendingDelete = reqList.some(function (r) { return r.status === 'pending' && r.requestType === 'delete'; });
 
     let recordRequestsCardHtml = '';
-    if (isNurse || reqList.length > 0) {
+    const canRequestRecord = hasPermission('records.requests.write') && (isNurse || Boolean(state.user && state.user.role === 'doctor'));
+    if (canRequestRecord || reqList.length > 0) {
       const reqItemsHtml = reqList.length === 0
         ? '<p class="field__help">Chưa có yêu cầu khóa hoặc lưu trữ nào cho hồ sơ này.</p>'
         : '<div class="record-req-list" data-patient-record-requests="true">' + reqList.map(function (r) {
@@ -4487,11 +4559,11 @@
           '<div class="card__header">' +
             '<div>' +
               '<h2 class="card__title">Yêu cầu khóa / lưu trữ hồ sơ</h2>' +
-              '<p class="card__subtitle">' + (isNurse ? 'Gửi yêu cầu tới Quản trị viên khi cần khóa tạm hoặc lưu trữ (xóa mềm) hồ sơ.' : 'Theo dõi trạng thái yêu cầu khóa/lưu trữ hồ sơ.') + '</p>' +
+              '<p class="card__subtitle">' + (canRequestRecord ? 'Gửi yêu cầu tới Quản trị viên khi cần khóa tạm hoặc lưu trữ (xóa mềm) hồ sơ.' : 'Theo dõi trạng thái yêu cầu khóa/lưu trữ hồ sơ.') + '</p>' +
             '</div>' +
           '</div>' +
           '<div class="card__body">' +
-            (isNurse ? (
+            (canRequestRecord ? (
               '<div class="record-req-controls">' +
                 '<button type="button" class="btn btn--secondary btn--sm" data-action="open-record-request" data-req-type="lock"' + (isLocked || hasPendingLock ? ' disabled' : '') + '>' + ICONS.lock + ' Yêu cầu khóa hồ sơ</button>' +
                 '<button type="button" class="btn btn--danger-outline btn--sm" data-action="open-record-request" data-req-type="delete"' + (hasPendingDelete ? ' disabled' : '') + '>' + ICONS.trash + ' Yêu cầu xóa (lưu trữ) hồ sơ</button>' +
@@ -4511,14 +4583,14 @@
         '<div><h1 class="page-head__title"><span class="mono">' + esc(pt.patientCode) + '</span> · ' + esc(pt.fullName) + ' ' + formatRecordStatusBadge(recStatus, false) + '</h1><p class="page-head__sub">' + (isNurse ? 'Thông tin hành chính và các lượt tiếp nhận.' : 'Thông tin hành chính, tóm tắt lượt khám gần nhất và dòng thời gian lượt khám.') + '</p></div>' +
         '<div class="page-head__actions">' +
           '<button type="button" class="btn btn--secondary" data-nav="' + listHash + '">' + ICONS.arrowLeft + ' Về danh sách</button>' +
-          (isNurse ? '<button type="button" class="btn btn--primary" data-action="open-create-visit"' + (isLocked ? ' disabled title="Hồ sơ đã bị khóa — không thể tạo lượt khám mới"' : '') + '>' + ICONS.plus + ' Tạo lượt khám mới</button>' : '') +
+          (isNurse && hasPermission('visits.create') ? '<button type="button" class="btn btn--primary" data-action="open-create-visit"' + (isLocked ? ' disabled title="Hồ sơ đã bị khóa — không thể tạo lượt khám mới"' : '') + '>' + ICONS.plus + ' Tạo lượt khám mới</button>' : '') +
         '</div>' +
       '</div>' +
       lockedBannerHtml +
       '<div class="profile-grid">' +
         '<div class="profile-col">' +
           '<section class="card">' +
-            '<div class="card__header"><div><h2 class="card__title">Thông tin hành chính</h2></div><button type="button" class="btn btn--secondary btn--sm" data-action="open-edit-patient"' + (isLocked ? ' disabled title="Hồ sơ đã bị khóa — không thể sửa hành chính"' : '') + '>Sửa hành chính</button></div>' +
+            '<div class="card__header"><div><h2 class="card__title">Thông tin hành chính</h2></div>' + (hasPermission('patients.update') ? '<button type="button" class="btn btn--secondary btn--sm" data-action="open-edit-patient"' + (isLocked ? ' disabled title="Hồ sơ đã bị khóa — không thể sửa hành chính"' : '') + '>Sửa hành chính</button>' : '') + '</div>' +
             '<div class="card__body"><div class="kv-grid">' +
               '<div><div class="kv-item__label">Mã hồ sơ</div><div class="kv-item__value mono">' + esc(pt.patientCode) + '</div></div>' +
               '<div><div class="kv-item__label">Trạng thái hồ sơ</div><div class="kv-item__value">' + formatRecordStatusBadge(recStatus, true) + '</div></div>' +
@@ -5333,6 +5405,54 @@
       if (st.missingModules.length > 0) return ' field--status-missing field--mod-missing';
       if (st.liveState === 'answered' && !st.hasError) return ' field--status-valid';
       return '';
+    }
+
+    // UI-01: "Chưa điền" filter = chưa có giá trị VÀ bác sĩ thực sự nhập được.
+    // Tái dùng đúng quy tắc chỉ-đọc của renderSingleField (ro / sectionRo / getFieldMetaFlags.readonlyInput)
+    // và bỏ các trường tự động / hệ thống / đã trả lời / "Chưa rõ".
+    const UNFILLED_NON_INPUT_CODES = {
+      bmi: 1, beo_phi_goi_y: 1, goi_y_beo_phi: 1, co_da_thuoc: 1, nhom_thuoc_tu_dong: 1, goi_y_nguy_co_icd: 1,
+      bn_ma: 1, bn_ho_ten: 1, bn_gioi_tinh: 1, ma_benh_nhan_his: 1, ma_luot_kham_his: 1, ngay_kham: 1,
+      muc_giam_ha_tu_the: 1, ha_tu_the_giam: 1, giam_ha_tu_the: 1, luot_tuoi: 1, so_luong_thuoc_dong_thoi: 1
+    };
+    function isFieldEditableForFilter(ff, fd, eRole, sectionRo) {
+      if (ro || sectionRo) return false;
+      const flags = getFieldMetaFlags(ff, fd);
+      if (flags.readonlyInput || flags.computed || flags.isPatientSystem) return false;
+      if (fd.isCalculated || fd.is_calculated || fd.storageLevel === 'computed' || fd.storageLevel === 'patient') return false;
+      if (UNFILLED_NON_INPUT_CODES[fd.code]) return false;
+      if (fd.code === 'beo_phi' && (flags.computed || fd.isCalculated || fd.is_calculated)) return false;
+      if (fd.code === 'egfr_formula' && ctx.defByCode && ctx.defByCode.egfr_ckd_epi) return false;
+      if (flags.isListStateField && isV12Mode) return false;
+      if (eRole === 'auto') return false;
+      if (eRole === 'nurse' && !isNurseViewer && !nurseUnlocked) return false;
+      return true;
+    }
+    function isFieldUnfilledState(fd) {
+      const flags = getFieldMetaFlags(null, fd);
+      if (flags.isVisitNote) {
+        const t = (fd.memberPath === 'clinicalNote' || fd.code === 'clinical_note') ? ctx.clinicalNote : ctx.infoSource;
+        return !(t && String(t).trim());
+      }
+      if (flags.isListStateField) {
+        const kind = (fd.code === 'medication_list_state' || fd.memberPath === 'medicationListState') ? 'medications'
+          : ((fd.code === 'allergy_list_state' || fd.memberPath === 'allergyListState') ? 'allergies' : 'diagnoses');
+        const st = kind === 'medications' ? ctx.medicationListState : (kind === 'allergies' ? ctx.allergyListState : ctx.diagnosisListState);
+        return !st && (ctx[kind] || []).length === 0;
+      }
+      if (isV12Mode && isStructuredListCode(fd.code)) {
+        // Cùng quy tắc với renderV12StructuredListField: chỉ tính theo câu trả lời đã lưu của trường.
+        if (unlockedUnknowns[fd.code]) return true;
+        const lv = ctx.valuesByDefId[fd.id];
+        const la = lv && lv.answer;
+        return !(la && typeof la === 'object' && (la.value_state === 'answered' || la.value_state === 'unknown'));
+      }
+      if (fd.code === 'di_ung_thuoc_can_quang' && fd.storageLevel === 'allergy' &&
+          (ctx.allergies || []).some(function (a) { return a && a.agentCategory === 'contrast_media'; })) return false;
+      return getLiveFieldState(fd.code) === 'unfilled';
+    }
+    function isUnfilledEditableEntry(entry, sectionRo) {
+      return isFieldEditableForFilter(entry.ff, entry.fd, entry.entryRole, sectionRo) && isFieldUnfilledState(entry.fd);
     }
 
     function renderV12TimedLabField(ff, fd) {
@@ -6527,6 +6647,8 @@
       const suggestions = computeIcdRiskSuggestions(ctx);
       if (suggestions.length === 0) return '';
       const unconfirmed = suggestions.filter(function (s) { return !s.confirmed; });
+      // "Chưa điền" shows only work left to do: hide the box once every suggestion is confirmed.
+      if (unconfirmed.length === 0 && state.encounter && state.encounter.fieldFilter === 'unfilled') return '';
       return (
         '<div class="icd-risk-suggest" data-icd-risk-suggestions="true">' +
           '<div class="icd-risk-suggest__head">' +
@@ -6622,7 +6744,7 @@
               if (q && lbl.indexOf(q) === -1 && e.fd.code.toLowerCase().indexOf(q) === -1) return false;
               const val = ctx.valuesByDefId[e.fd.id];
               const errMsg = ctx.fieldErrors && ctx.fieldErrors[e.fd.code];
-              if (filter === 'unfilled' && val) return false;
+              if (filter === 'unfilled' && !isUnfilledEditableEntry(e, sectionRo)) return false;
               if (filter === 'error' && !errMsg) return false;
               return true;
             }).map(function (e) {
@@ -6649,6 +6771,7 @@
             if (!grpMatch) return;
           }
 
+          if (filter === 'unfilled' && (ro || sectionRo)) return;
           let blockHtml = '';
           if (g === 'orthostaticBp') blockHtml = renderOrthostaticBpBlock(visibleByGroup[g] || [], allByGroup[g] || []);
           else if (g === 'medications') blockHtml = renderMedicationsBlock(visibleByGroup[g] || []);
@@ -6668,14 +6791,7 @@
         const val = ctx.valuesByDefId[entry.fd.id];
         const errMsg = ctx.fieldErrors && ctx.fieldErrors[entry.fd.code];
         const flags = getFieldMetaFlags(entry.ff, entry.fd);
-        if (filter === 'unfilled') {
-          if (flags.isVisitSystem) {
-            const metaText = (entry.fd.memberPath === 'clinicalNote' || entry.fd.code === 'clinical_note') ? ctx.clinicalNote : ctx.infoSource;
-            if (metaText && String(metaText).trim()) return;
-          } else if (entry.fd.storageLevel === 'visit_value' || entry.fd.code === 'di_ung_thuoc_can_quang') {
-            if (val) return;
-          }
-        }
+        if (filter === 'unfilled' && !isUnfilledEditableEntry(entry, sectionRo)) return;
         if (filter === 'error' && !errMsg) return;
         pendingScalars.push(entry);
       });
@@ -6687,6 +6803,7 @@
         const matchQ = !q || 'nguồn cung cấp thông tin lâm sàng ghi chú bác sĩ info_source clinical_note'.indexOf(q) >= 0;
         if (showNotes && matchQ) {
           buildVirtualVisitNoteFields(section).forEach(function (vff) {
+            if (filter === 'unfilled' && (ro || sectionRo || !isFieldUnfilledState(vff._virtualDef))) return;
             pendingScalars.push({ ff: vff, fd: vff._virtualDef, rep: null });
           });
         }
@@ -6699,7 +6816,8 @@
         if (sugHtml) chunks.push(sugHtml);
       }
 
-      if ((q || filter !== 'all' || modFilter !== 'all') && chunks.length === 0) {
+      const unfilledEmptyLine = filter === 'unfilled' && !q && modFilter === 'all';
+      if ((q || filter !== 'all' || modFilter !== 'all') && chunks.length === 0 && !unfilledEmptyLine) {
         return '';
       }
 
@@ -6721,7 +6839,7 @@
             nurseHeaderControls +
           '</div>' +
           '<div class="card__body"' + (isCollapsedBody ? ' hidden' : '') + '>' +
-            (chunks.length > 0 ? chunks.join('') : '<p class="field__help">Không có trường hiển thị nào trong nhóm này.</p>') +
+            (chunks.length > 0 ? chunks.join('') : (unfilledEmptyLine ? '<p class="field__help" data-unfilled-empty="1">Không còn trường nào cần điền trong nhóm này.</p>' : '<p class="field__help">Không có trường hiển thị nào trong nhóm này.</p>')) +
           '</div>' +
         '</section>'
       );
@@ -7166,7 +7284,6 @@
           '<span class="field__help">Phím tắt: <span class="kbd">/</span> tìm trường · <span class="kbd">Ctrl+S</span> lưu nháp</span>' +
         '</div>' +
         '<div class="encounter-footer__actions">' +
-          (enc.isV2 ? demoButton('encounter') : '') +
           '<button type="button" class="btn btn--secondary' + (enc.saving ? ' is-loading' : '') + '" data-action="save-draft"' + (enc.saving ? ' disabled' : '') + '>' + (enc.saving ? '' : ICONS.save) + (enc.saving ? 'Đang lưu...' : ' Lưu nháp') + '</button>' +
           (isNurse
             ? '<button type="button" class="btn btn--primary' + (enc.submittingQueue ? ' is-loading' : '') + '" data-action="submit-visit-queue"' + (enc.submittingQueue ? ' disabled' : '') + '>' + (enc.submittingQueue ? 'Đang gửi...' : ('Gửi vào hàng chờ ' + ICONS.arrowRight)) + '</button>'
@@ -7871,14 +7988,14 @@
           const e = goiY[t.key];
           if (!e) return;
           if (e.trang_thai === 'Đề xuất') proposedNames.push(t.label);
-          else if (e.trang_thai === 'Đã có kết quả gần đây') recentCount += 1;
+          if (e.trang_thai === 'Đã có kết quả gần đây' || (Array.isArray(e.evidenceObservationIds) && e.evidenceObservationIds.length > 0)) recentCount += 1;
         });
         bodyHtml =
           renderM2Diagnosis(out) +
           '<div class="review-ai-card__row"><span class="review-ai-card__lbl">Phân loại:</span> <strong>' + esc(out.phan_loai_ket_qua || '—') + '</strong></div>' +
           '<div class="review-ai-card__row"><span class="review-ai-card__lbl">Mức ưu tiên:</span> <span class="badge badge--info badge--xs">' + esc(out.muc_uu_tien || '—') + '</span></div>' +
           '<div class="review-ai-card__row"><span class="review-ai-card__lbl">Đề xuất (' + proposedNames.length + '):</span> <span>' + esc(proposedNames.length > 0 ? proposedNames.join(', ') : 'Không có đề xuất mới') + '</span></div>' +
-          (recentCount > 0 ? '<div class="review-ai-card__row"><span class="review-ai-card__lbl">Đã có kết quả gần đây:</span> <span>' + recentCount + ' mục</span></div>' : '');
+          (recentCount > 0 ? '<div class="review-ai-card__row"><span class="review-ai-card__lbl">Đã có kết quả (tham khảo):</span> <span>' + recentCount + ' mục</span></div>' : '');
       } else if (mod === 'm3') {
         const nhom = out.nhom_thuoc || {};
         const pills = WF_M3_DRUG_GROUPS.map(function (g) {
@@ -7969,7 +8086,7 @@
         '<div class="field"><label class="field__label" for="confirm-note-input">Ghi chú kết thúc lượt khám (không bắt buộc)</label><input id="confirm-note-input" type="text" class="input" placeholder="VD: Đã đối chiếu sinh hiệu, cận lâm sàng và kết quả 4 module AI" value="' + esc(rev.confirmNote) + '"></div>' +
         '<div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;">' +
           '<button type="button" class="btn btn--secondary" data-nav="#/visits/' + esc(v.id) + '">' + ICONS.arrowLeft + ' Về biểu mẫu lượt khám</button>' +
-          '<button type="button" class="btn btn--primary' + (rev.confirming ? ' is-loading' : '') + '" data-action="confirm-visit"' + (!canConfirmFinal || rev.confirming ? ' disabled' : '') + '>' + (rev.confirming ? '' : ICONS.checkCircle) + (rev.confirming ? 'Đang xác nhận...' : ' Xác nhận và kết thúc lượt khám') + '</button>' +
+          '<button type="button" class="btn btn--primary' + (rev.confirming ? ' is-loading' : '') + '" data-action="confirm-visit"' + (!canConfirmFinal || rev.confirming || !hasPermission('visits.confirm') ? ' disabled' : '') + (hasPermission('visits.confirm') ? '' : ' title="Tài khoản chưa được cấp quyền xác nhận lượt khám"') + '>' + (rev.confirming ? '' : ICONS.checkCircle) + (rev.confirming ? 'Đang xác nhận...' : ' Xác nhận và kết thúc lượt khám') + '</button>' +
         '</div>' +
       '</section>'
     ) : (
@@ -8135,6 +8252,8 @@
     if (text === null || text === undefined) return '';
     let s = String(text).trim();
     if (!s) return '';
+    // Rule texts were written for the mock engine; never show "Mock" jargon to clinicians.
+    s = s.replace(/^Mock\s+/i, 'Hệ thống ').replace(/không hiểu là không có chỉ định/gi, 'không có nghĩa là không cần làm');
     // Remove parenthetical DD / rule references like (DD #125), (DD #121–145), (Luật 4.4)
     s = s.replace(/\s*\(\s*(?:DD\s*#?\s*\d+(?:\s*[–-]\s*\d+)?|Luật\s+[0-9A-Za-z._–-]+)\s*\)/gi, '');
     // Remove standalone DD # ranges/numbers like "DD #197-206" or "DD #125"
@@ -9289,6 +9408,8 @@
 
   function renderM2RecentTestEvidenceBox(wf, isReadonly) {
     const automaticReuse = isFormV2(wf.formRes && wf.formRes.formVersion, wf.formRes && wf.formRes.sections);
+    // v2: the M2 result already lists these under "Kết quả xét nghiệm đã có (tham khảo)"; avoid a duplicate box.
+    if (automaticReuse) return '';
     const obsList = Array.isArray(wf.observations) ? wf.observations : [];
     const rows = [];
     WF_RECENT_TEST_FIELDS.forEach(function (spec) {
@@ -9311,7 +9432,7 @@
     return (
       '<div class="wf-reuse-box" data-wf-recent-evidence="1">' +
         '<div class="wf-reuse-box__head">' +
-          '<h4>' + (automaticReuse ? 'Kết quả đã ghi nhận — tự khóa trùng lặp nếu hợp lệ trong 30 ngày' : 'Xác nhận dùng lại xét nghiệm gần đây (cửa sổ 30 ngày)') + '</h4>' +
+          '<h4>' + (automaticReuse ? 'Kết quả đã ghi nhận trong lượt khám này (tham khảo, không thay thế quyết định đo lại)' : 'Xác nhận dùng lại xét nghiệm gần đây (cửa sổ 30 ngày)') + '</h4>' +
           (!automaticReuse && !isReadonly && wf.recentTestEvidenceDirty
             ? '<button type="button" class="btn btn--secondary btn--xs' + (wf.savingFields ? ' is-loading' : '') + '" data-wf-save-evidence="1"' + (wf.savingFields ? ' disabled' : '') + '>' + (wf.savingFields ? 'Đang lưu...' : 'Lưu xác nhận dùng lại') + '</button>'
             : '') +
@@ -9600,14 +9721,44 @@
       const proposed = [];
       const recent = [];
       const notProposed = [];
+      const legacyLocked = [];
       WF_M2_TESTS.forEach(function (t) {
         const entry = goiY[t.key];
         if (!entry) return;
         const row = Object.assign({ label: t.label, dd: t.dd, key: t.key }, entry);
+        // Old stored runs may still carry the state 'Đã có kết quả gần đây' (duplicate lock).
         if (entry.trang_thai === 'Đề xuất') proposed.push(row);
-        else if (entry.trang_thai === 'Đã có kết quả gần đây') recent.push(row);
+        else if (entry.trang_thai === 'Đã có kết quả gần đây') legacyLocked.push(row);
         else notProposed.push(row);
+        if (entry.trang_thai !== 'Đã có kết quả gần đây' && Array.isArray(entry.evidenceObservationIds) && entry.evidenceObservationIds.length > 0) recent.push(row);
       });
+      const refRowsHtml = (function () {
+        const obsList = (wf && Array.isArray(wf.observations)) ? wf.observations : [];
+        const defs = (wf && wf.formRes && Array.isArray(wf.formRes.fieldDefinitions)) ? wf.formRes.fieldDefinitions : [];
+        const labelByCode = {};
+        defs.forEach(function (fd) { if (fd && fd.code && fd.labelVi) labelByCode[fd.code] = fd.labelVi; });
+        const lines = [];
+        recent.forEach(function (r) {
+          const sug = r.trang_thai === 'Đề xuất' ? '<span class="badge badge--info badge--xs">Đang được đề xuất</span>' : '';
+          (r.evidenceObservationIds || []).forEach(function (id) {
+            const obs = obsList.find(function (o) { return o && String(o.id) === String(id); });
+            if (!obs || !obs.answer || obs.answer.value_state !== 'answered') return;
+            const val = obs.answer.value;
+            const valStr = (val !== null && val !== undefined && typeof val !== 'object') ? String(val) : 'Dữ liệu có cấu trúc';
+            const prev = obs.visitId && wf && wf.visitId && String(obs.visitId) !== String(wf.visitId);
+            lines.push(
+              '<div class="wf-m2-row"><div><strong>' + esc(labelByCode[obs.fieldCode] || AI_FALLBACK_FIELD_LABELS[obs.fieldCode] || r.label) + '</strong>' +
+              '<div class="cell-sub">Giá trị: ' + esc(valStr) + (obs.answer.unit ? ' ' + esc(obs.answer.unit) : '') +
+              (obs.answer.measuredAt ? ' · đo lúc ' + esc(formatDateTime(obs.answer.measuredAt)) : '') +
+              ' · Nguồn: ' + (prev ? 'Lượt khám trước' : 'Lượt khám hiện tại') + ' · Xét nghiệm: ' + esc(r.label) + '</div></div>' + sug + '</div>'
+            );
+          });
+        });
+        legacyLocked.forEach(function (r) {
+          lines.push('<div class="wf-m2-row"><div><strong>' + esc(r.label) + '</strong><div class="cell-sub">' + esc(wfStripTechnicalCodes(r.ly_do)) + '</div>' + wfFormatEvidenceDisplay(r.evidenceObservationIds, wf) + '</div><span class="badge badge--success">Đã có kết quả</span></div>');
+        });
+        return lines.length ? '<div class="wf-m2-list">' + lines.join('') + '</div>' : '<p class="field__help">Chưa có kết quả xét nghiệm nào được ghi nhận kèm thời điểm đo.</p>';
+      })();
       const prioCls = output.muc_uu_tien === 'Cấp cứu' ? 'error' : (output.muc_uu_tien === 'Trong 24 giờ' ? 'warn' : 'info');
       const renderRows = function (arr, badgeCls) {
         if (arr.length === 0) return '<p class="field__help">Không có mục nào.</p>';
@@ -9634,7 +9785,7 @@
         '</div>' +
         '<div class="banner banner--info"><div class="banner__main">' + ICONS.shield + '<div><p class="banner__title">Lưu ý thủ thuật xâm lấn</p><p class="banner__desc">' + esc(wfStripTechnicalCodes(output.canh_bao_xam_lan || 'Không chỉ định thăm dò xâm lấn chỉ dựa trên tuổi đơn thuần.')) + '</p></div></div></div>' +
         '<div class="wf-subblock"><h4>Đề xuất thực hiện (' + proposed.length + ')</h4>' + renderRows(proposed, 'info') + '</div>' +
-        '<div class="wf-subblock"><h4>Đã có kết quả gần đây — khóa trùng lặp (' + recent.length + ')</h4>' + renderRows(recent, 'success') + '</div>' +
+        '<div class="wf-subblock"><h4>Kết quả xét nghiệm đã có (tham khảo)</h4><p class="field__help">Kết quả ghi nhận trong 30 ngày tính đến thời điểm khám. Kết quả đã có không làm mất đề xuất; bác sĩ cân nhắc có cần đo lại. Bác sĩ xác minh chỉ định, không tạo y lệnh tự động.</p>' + refRowsHtml + '</div>' +
         '<details class="wf-details"><summary>Không đề xuất (' + notProposed.length + ' mục)</summary>' + renderRows(notProposed, 'neutral') + '</details>' +
         gapsHtml
       );
@@ -11672,6 +11823,19 @@
         '</div>';
     }
 
+    if (m.type === 'demo-overwrite-confirm') {
+      html =
+        '<div class="modal__head"><h2 class="modal__title" id="modal-title">Ghi đè các trường đã nhập?</h2><button type="button" class="icon-btn" data-action="close-modal" aria-label="Đóng">' + ICONS.x + '</button></div>' +
+        '<div class="modal__body">' +
+          '<p class="field__help" style="margin:0;">Đã có ' + esc(m.filledCount) + ' trường có dữ liệu. Chọn cách sinh dữ liệu demo:</p>' +
+        '</div>' +
+        '<div class="modal__foot">' +
+          '<button type="button" class="btn btn--secondary" data-action="close-modal">Hủy</button>' +
+          '<button type="button" class="btn btn--secondary" data-demo-overwrite="all">Ghi đè tất cả</button>' +
+          '<button type="button" class="btn btn--primary" data-demo-overwrite="empty">Chỉ điền ô còn trống</button>' +
+        '</div>';
+    }
+
     dialog.innerHTML = html;
     if (m.type === 'change-password') {
       document.getElementById('app-root').inert = true;
@@ -11915,105 +12079,422 @@
     return '<button type="button" class="btn btn--secondary btn--sm" data-demo-fill="' + esc(scope) + '">Sinh dữ liệu demo</button>';
   }
 
-  const demoNumbers = Object.freeze({
-    chieu_cao_cm: 165, can_nang_kg: 68, huyet_ap_tam_thu: 124, huyet_ap_tam_truong: 76,
-    mach: 76, nhip_tho: 18, spo2: 97, ha_tam_thu_dung: 118, nhiet_do: 36.7,
-    kho_tho_nang: 2, phu_chi_duoi_muc_do: 1, bien_thien_can_nang_7ngay: 1,
-    trieu_chung_khong_dien_hinh: 0, danh_gia_suy_yeu_frailty: 3,
-    cls_lvef: 35, cls_bnp: 160, cls_nt_probnp: 480, cls_creatinin: 85,
-    cls_kali: 4.2, cls_natri: 138, cls_clo: 103, cls_hba1c: 5.5, cls_hdl: 1.3,
-    cls_ldl: 2.1, cls_cholesterol: 4.5, cls_triglycerid: 1.4,
-    cls_creatinin_nieu: 8, cls_albumin_nieu: 12, e_over_a_ratio: 0.8,
-    natri_nieu_2gio: 75, nuoc_tieu_6gio: 850, lieu_loi_tieu_quai_ngay: 20
-  });
-  const demoPositive = new Set([
-    'kho_tho_khi_gang_suc', 'met_moi', 'phu_hai_chi_duoi', 'ts_tang_huyet_ap',
-    'bat_thuong_cau_truc_tim', 'dang_dung_loi_tieu_quai_uong'
-  ]);
-  const demoOption = { nyha_hien_tai: 'nyha_ii', bat_thuong_cau_truc_chi_tiet: 'gian_buong_tim' };
-  const demoText = { icd_chinh: 'I50.2', icd_phu: 'I10', phong_kham: 'Phòng khám demo' };
+  // ---- Công cụ demo: chỉ hiện khi máy chủ báo demoToolsEnabled (GET /api/v1/config/public) ----
+  let demoToolsEnabled = false;
 
-  function demoEncounter() {
+  async function loadPublicConfig() {
+    if (api.isStatic) { demoToolsEnabled = true; return; }
+    try {
+      const base = (global.APP_CONFIG && global.APP_CONFIG.apiBase !== undefined) ? String(global.APP_CONFIG.apiBase).replace(/\/+$/, '') : '/api/v1';
+      const res = await global.fetch(base + '/config/public', { headers: { Accept: 'application/json' } });
+      const body = res.ok ? await res.json() : null;
+      demoToolsEnabled = Boolean(body && body.demoToolsEnabled === true);
+    } catch (_e) {
+      demoToolsEnabled = false;
+    }
+  }
+
+  function demoEncounterAvailable() {
     const enc = state.encounter;
-    if (!enc.isV2 || !enc.visit || !enc.formStructure || enc.visit.status === 'confirmed') return;
-    const nurse = state.user.role === 'nurse';
-    if (nurse && enc.visit.status !== 'intake') return;
-    // Keep every timed observation within the visit's snapshot window.
-    const measuredAt = new Date(Math.min(Date.now(), Date.parse(enc.visit.visitDate))).toISOString();
-    const typedSamples = {
-      ecg_12_chuyen_dao: { rhythm: 'sinus', rate: 76, qrs_ms: 92, qtc_ms: 415, lbbb: false, pathological_q: false },
-      xquang_nguc_thang: { ctr: 0.55, pulmonary_congestion: true, pleural_effusion: false },
-      diagnoses: ['I50.2', 'I10'],
-      medications: [{ id: 'demo-med-1', name: 'Furosemide', dose: 20, unit: 'mg', route: 'oral',
-        frequency: 'once_daily', schedule: { S: { amount: 1, unit: 'viên' } } }],
-      allergies: []
+    if (!demoToolsEnabled || state.screen !== 'encounter' || !enc || !enc.isV2 || !enc.visit || !enc.formStructure) return false;
+    if (!state.user || enc.visit.status === 'confirmed') return false;
+    if (state.user.role === 'nurse') return enc.visit.status === 'intake';
+    return state.user.role === 'doctor';
+  }
+
+  function renderSidebarDemoButton() {
+    if (!demoEncounterAvailable()) return '';
+    return '<div class="sidebar__demo">' +
+      '<button type="button" class="sidebar-demo-btn" data-demo-fill="encounter" title="Sinh dữ liệu demo cho lượt khám này" aria-label="Sinh dữ liệu demo cho lượt khám này">' +
+        ICONS.edit + '<span class="sidebar-demo-btn__label">Sinh dữ liệu demo</span>' +
+      '</button></div>';
+  }
+
+  /* DEMO-GEN:BEGIN */
+  // Bộ sinh dữ liệu demo: chọn ngẫu nhiên một hồ sơ lâm sàng rồi nhiễu giá trị trong khoảng cho phép.
+  function demoSecureRng() {
+    const c = typeof globalThis !== 'undefined' ? globalThis.crypto : null;
+    if (c && c.getRandomValues) {
+      return function () { return c.getRandomValues(new Uint32Array(1))[0] / 4294967296; };
+    }
+    return Math.random;
+  }
+  function demoSeededRng(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
+  }
+  function demoRound(v, dec) { const k = Math.pow(10, dec || 0); return Math.round(v * k) / k; }
+  function demoClamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
+  function demoNum(rng, lo, hi, dec) { return demoRound(lo + rng() * (hi - lo), dec || 0); }
+  function demoInt(rng, lo, hi) { return Math.floor(lo + rng() * (hi - lo + 1)); }
+  function demoPick(rng, arr) { return arr[Math.floor(rng() * arr.length)]; }
+  function demoChance(rng, p) { return rng() < p; }
+
+  const DEMO_SCENARIOS = {
+    hfref_decomp: { label: 'HFrEF mất bù', ef: [15, 35], nyha: ['nyha_iii', 'nyha_iv'], ntp: [3000, 25000], wtGain: [1.5, 4.5],
+      sbp: [90, 135], hr: [85, 125], rr: [22, 30], spo2: [88, 94], bmi: [19, 29], na: [128, 137], decomp: true, hf: true,
+      icd: 'I50.2', htn: 0.55, dm: 0.35, cad: 0.45, af: 0.3, ckd: 0.35, ctr: [0.55, 0.68], edema: [1, 2] },
+    hfref_stable: { label: 'HFrEF ổn định', ef: [22, 39], nyha: ['nyha_ii', 'nyha_iii'], ntp: [400, 3000], wtGain: [-1, 1],
+      sbp: [100, 140], hr: [58, 85], rr: [14, 20], spo2: [94, 99], bmi: [20, 30], na: [135, 144], decomp: false, hf: true,
+      icd: 'I50.2', htn: 0.5, dm: 0.3, cad: 0.45, af: 0.25, ckd: 0.2, ctr: [0.52, 0.62], edema: [0, 1] },
+    hfmref: { label: 'HFmrEF', ef: [41, 49], nyha: ['nyha_ii', 'nyha_iii'], ntp: [300, 2200], wtGain: [-1, 1.5],
+      sbp: [105, 150], hr: [60, 90], rr: [14, 22], spo2: [93, 99], bmi: [22, 33], na: [134, 144], decomp: false, hf: true,
+      icd: 'I50.9', htn: 0.65, dm: 0.35, cad: 0.35, af: 0.3, ckd: 0.2, ctr: [0.5, 0.58], edema: [0, 1] },
+    hfpef: { label: 'HFpEF', ef: [50, 68], nyha: ['nyha_ii', 'nyha_iii'], ntp: [300, 3500], wtGain: [-0.5, 2],
+      sbp: [120, 165], hr: [55, 95], rr: [14, 24], spo2: [92, 99], bmi: [26, 38], na: [134, 144], decomp: false, hf: true,
+      icd: 'I50.3', htn: 0.85, dm: 0.45, cad: 0.2, af: 0.4, ckd: 0.2, ctr: [0.46, 0.56], edema: [0, 2] },
+    at_risk: { label: 'Nguy cơ cao, chưa suy tim', ef: [55, 70], nyha: ['nyha_i'], ntp: [30, 120], wtGain: [-0.5, 0.5],
+      sbp: [115, 160], hr: [55, 85], rr: [12, 18], spo2: [96, 100], bmi: [22, 32], na: [136, 144], decomp: false, hf: false,
+      icd: 'I10', htn: 0.7, dm: 0.4, cad: 0.15, af: 0.1, ckd: 0.1, ctr: [0.42, 0.5], edema: [0, 0] }
+  };
+  const DEMO_NYHA_DYSPNEA = { nyha_i: [0, 1], nyha_ii: [1, 2], nyha_iii: [2, 3], nyha_iv: [3, 3] };
+  const DEMO_SCENARIO_WEIGHTS = [['hfref_decomp', 0.25], ['hfref_stable', 0.22], ['hfmref', 0.15], ['hfpef', 0.22], ['at_risk', 0.16]];
+
+  function demoPickScenario(rng, existingEf) {
+    if (typeof existingEf === 'number') {
+      if (existingEf <= 40) return demoPick(rng, ['hfref_decomp', 'hfref_stable']);
+      if (existingEf < 50) return 'hfmref';
+      return demoPick(rng, ['hfpef', 'at_risk']);
+    }
+    let r = rng();
+    for (let i = 0; i < DEMO_SCENARIO_WEIGHTS.length; i++) {
+      r -= DEMO_SCENARIO_WEIGHTS[i][1];
+      if (r <= 0) return DEMO_SCENARIO_WEIGHTS[i][0];
+    }
+    return 'hfpef';
+  }
+
+  // ctx: { age, sex: 'male'|'female', existing: { code: number } } -> bộ dữ liệu nhất quán cho một lượt khám.
+  function demoGenerateCase(rng, ctx) {
+    const c = ctx || {};
+    const ex = c.existing || {};
+    const age = typeof c.age === 'number' ? c.age : 65;
+    const male = c.sex !== 'female';
+    const id = demoPickScenario(rng, ex.cls_lvef);
+    const sc = DEMO_SCENARIOS[id];
+    const n = {};
+    const b = {};
+    const s = {};
+
+    const nyha = demoPick(rng, sc.nyha);
+    const dRange = DEMO_NYHA_DYSPNEA[nyha];
+    const dysp = demoInt(rng, dRange[0], dRange[1]);
+    const edema = demoInt(rng, sc.edema[0], sc.edema[1]);
+    const ckd = demoChance(rng, sc.ckd);
+    const htn = demoChance(rng, sc.htn);
+    const dm = demoChance(rng, sc.dm);
+    const cad = demoChance(rng, sc.cad);
+    const af = demoChance(rng, sc.af);
+    const chemo = demoChance(rng, 0.04);
+    const atRiskAnchor = !sc.hf && !htn && !dm && !cad;
+
+    // Sinh hiệu: huyết áp tâm trương < tâm thu, BMI theo chiều cao/cân nặng
+    n.chieu_cao_cm = ex.chieu_cao_cm !== undefined ? ex.chieu_cao_cm : (male ? demoInt(rng, 158, 178) : demoInt(rng, 148, 166));
+    const bmiTarget = demoNum(rng, sc.bmi[0], sc.bmi[1], 1);
+    n.can_nang_kg = ex.can_nang_kg !== undefined ? ex.can_nang_kg : demoRound(bmiTarget * Math.pow(n.chieu_cao_cm / 100, 2), 1);
+    const bmi = n.can_nang_kg / Math.pow(n.chieu_cao_cm / 100, 2);
+    n.huyet_ap_tam_thu = ex.huyet_ap_tam_thu !== undefined ? ex.huyet_ap_tam_thu : demoInt(rng, sc.sbp[0], sc.sbp[1]);
+    n.huyet_ap_tam_truong = ex.huyet_ap_tam_truong !== undefined ? ex.huyet_ap_tam_truong
+      : demoInt(rng, Math.max(40, n.huyet_ap_tam_thu - 65), Math.max(41, n.huyet_ap_tam_thu - 30));
+    if (n.huyet_ap_tam_truong > n.huyet_ap_tam_thu - 20) n.huyet_ap_tam_truong = n.huyet_ap_tam_thu - 20;
+    n.mach = ex.mach !== undefined ? ex.mach : demoInt(rng, sc.hr[0], sc.hr[1]);
+    n.nhip_tho = demoInt(rng, sc.rr[0], sc.rr[1]);
+    n.spo2 = demoInt(rng, sc.spo2[0], sc.spo2[1]);
+    n.ha_tam_thu_dung = n.huyet_ap_tam_thu - demoInt(rng, -3, 14);
+    n.nhiet_do = demoChance(rng, sc.decomp ? 0.15 : 0.03) ? demoNum(rng, 37.5, 38.2, 1) : demoNum(rng, 36.2, 37.2, 1);
+
+    // Triệu chứng và thang điểm
+    s.kho_tho_nang = dysp;
+    s.phu_chi_duoi_muc_do = edema;
+    s.trieu_chung_khong_dien_hinh = demoChance(rng, sc.decomp ? 0.2 : (age >= 75 ? 0.1 : 0.03)) ? demoInt(rng, 1, 2) : 0;
+    s.danh_gia_suy_yeu_frailty = demoClamp((age < 65 ? 2 : (age < 75 ? 3 : (age < 85 ? 4 : 5))) + demoInt(rng, -1, 1) + (sc.decomp ? demoInt(rng, 1, 2) : 0), 1, 9);
+    n.bien_thien_can_nang_7ngay = demoNum(rng, sc.wtGain[0], sc.wtGain[1], 1);
+    b.kho_tho_khi_gang_suc = dysp >= 1;
+    b.kho_tho_khi_nam = dysp >= 2 && demoChance(rng, sc.decomp ? 0.7 : 0.35);
+    b.kho_tho_kich_phat_ve_dem = b.kho_tho_khi_nam && demoChance(rng, 0.5);
+    b.met_moi = demoChance(rng, nyha === 'nyha_i' ? 0.2 : 0.85);
+    b.phu_hai_chi_duoi = edema > 0;
+    b.tinh_mach_co_noi = demoChance(rng, sc.decomp ? 0.75 : (dysp >= 2 ? 0.3 : 0.06));
+    b.ran_am_phoi = demoChance(rng, sc.decomp ? 0.8 : (dysp >= 2 ? 0.25 : 0.04));
+    b.dau_nguc = demoChance(rng, cad ? 0.3 : 0.04);
+    b.trieu_chung_khang_tri_khi_nghi = dysp === 3 && sc.decomp && demoChance(rng, 0.5);
+    b.dien_bien_cap = sc.decomp && dysp === 3 && demoChance(rng, 0.4);
+    b.co_keo_co_ho_hap = dysp === 3 && demoChance(rng, 0.7);
+    b.suy_giam_nhan_thuc = demoChance(rng, age >= 80 ? 0.25 : (age >= 70 ? 0.08 : 0.01));
+
+    // Cận lâm sàng: NT-proBNP/BNP khớp phân nhóm LVEF
+    n.cls_lvef = ex.cls_lvef !== undefined ? ex.cls_lvef : demoInt(rng, sc.ef[0], sc.ef[1]);
+    n.cls_nt_probnp = demoInt(rng, sc.ntp[0], sc.ntp[1]);
+    let bnp = Math.round(n.cls_nt_probnp / demoNum(rng, 4, 7, 1));
+    if (n.cls_nt_probnp >= 150) bnp = Math.max(bnp, 40);
+    if (n.cls_nt_probnp <= 100) bnp = Math.min(bnp, 30);
+    n.cls_bnp = bnp;
+    n.cls_creatinin = ckd ? demoInt(rng, 150, 320)
+      : Math.round((male ? demoInt(rng, 65, 115) : demoInt(rng, 50, 95)) * (sc.decomp ? demoNum(rng, 1.05, 1.35, 2) : 1));
+    n.cls_natri = demoInt(rng, sc.na[0], sc.na[1]);
+    n.cls_clo = n.cls_natri - demoInt(rng, 33, 40);
+    n.cls_kali = ckd ? demoNum(rng, 4.5, 5.6, 1) : demoNum(rng, 3.6, 5.0, 1);
+    n.cls_hba1c = dm ? demoNum(rng, 6.5, 9.5, 1) : demoNum(rng, 5.0, 6.3, 1);
+    n.cls_hdl = male ? demoNum(rng, 0.8, 1.5, 1) : demoNum(rng, 1.0, 1.9, 1);
+    n.cls_ldl = cad ? demoNum(rng, 1.3, 2.6, 1) : demoNum(rng, 1.8, 4.0, 1);
+    n.cls_triglycerid = demoNum(rng, 0.8, 3.2, 1);
+    n.cls_cholesterol = demoRound(n.cls_ldl + n.cls_hdl + n.cls_triglycerid / 2.2, 1);
+    n.cls_creatinin_nieu = demoNum(rng, 4, 18, 1);
+    n.cls_albumin_nieu = (dm || ckd) ? demoInt(rng, 30, 400) : demoInt(rng, 3, 30);
+    n.natri_nieu_2gio = sc.decomp ? demoInt(rng, 10, 50) : demoInt(rng, 60, 140);
+    n.nuoc_tieu_6gio = sc.decomp ? demoInt(rng, 150, 450) : demoInt(rng, 600, 1400);
+    n.e_over_a_ratio = (id === 'hfpef' || id === 'hfmref') && demoChance(rng, 0.3) ? demoNum(rng, 1.6, 2.5, 1)
+      : (id === 'at_risk' ? demoNum(rng, 0.8, 1.4, 1) : demoNum(rng, 0.6, 1.1, 1));
+    b.bat_thuong_cau_truc_tim = sc.hf || demoChance(rng, 0.2);
+    const detail = [];
+    if (b.bat_thuong_cau_truc_tim) {
+      if (id === 'hfpef' || htn) { if (demoChance(rng, 0.7)) detail.push('day_that_trai'); }
+      if (id === 'hfref_decomp' || id === 'hfref_stable' || id === 'hfmref') { if (demoChance(rng, 0.7)) detail.push('gian_buong'); }
+      if (demoChance(rng, 0.15)) detail.push('benh_van');
+      if (detail.length === 0) detail.push(sc.hf && n.cls_lvef < 50 ? 'gian_buong' : 'day_that_trai');
+    }
+    b.roi_loan_tam_truong = demoChance(rng, id === 'hfpef' ? 0.95 : (id === 'at_risk' ? 0.1 : 0.55));
+
+    // Tiền sử và chẩn đoán nhất quán với chỉ số
+    b.ts_tang_huyet_ap = htn || atRiskAnchor;
+    b.ts_dai_thao_duong = dm;
+    b.ts_benh_mach_vanh_nmct = cad;
+    b.ts_benh_than_man = ckd;
+    b.ts_rung_nhi_roi_loan_nhip = af;
+    b.ts_hoa_tri_thuoc_doc_tim = chemo;
+    b.ts_beo_phi = bmi >= 30 ? true : (bmi < 25 ? false : demoChance(rng, 0.5));
+    const dx = [sc.icd];
+    if (b.ts_tang_huyet_ap && dx.indexOf('I10') < 0) dx.push('I10');
+    if (dm) dx.push('E11');
+    if (cad) dx.push('I25');
+    if (ckd) dx.push('N18');
+    if (af) dx.push('I48');
+    if (b.ts_beo_phi) dx.push('E66');
+    const text = { icd_chinh: dx[0], phong_kham: 'Phòng khám Tim mạch ' + demoInt(rng, 1, 9) };
+    if (dx.length > 1) text.icd_phu = dx[1];
+
+    // Thuốc theo hồ sơ (bỏ MRA khi kali cao, v.v.)
+    const meds = [];
+    function addMed(name, doses, freq) {
+      const dose = demoPick(rng, doses);
+      meds.push({ id: 'demo-med-' + (meds.length + 1), name: name, dose: dose, unit: 'mg', route: 'oral', frequency: freq,
+        schedule: freq === 'twice_daily' ? { S: { amount: 1, unit: 'viên' }, C: { amount: 1, unit: 'viên' } } : { S: { amount: 1, unit: 'viên' } } });
+    }
+    if (id === 'hfref_decomp' || id === 'hfref_stable') {
+      if (demoChance(rng, 0.85)) { if (demoChance(rng, 0.5)) addMed('Bisoprolol', [1.25, 2.5, 5, 10], 'once_daily'); else addMed('Carvedilol', [3.125, 6.25, 12.5, 25], 'twice_daily'); }
+      if (demoChance(rng, 0.8)) { if (demoChance(rng, 0.5)) addMed('Enalapril', [2.5, 5, 10], 'twice_daily'); else addMed('Perindopril', [2, 4, 8], 'once_daily'); }
+      if (n.cls_kali < 5.0 && demoChance(rng, 0.7)) addMed('Spironolactone', [12.5, 25, 50], 'once_daily');
+      if (demoChance(rng, 0.6)) addMed(demoChance(rng, 0.5) ? 'Dapagliflozin' : 'Empagliflozin', [10], 'once_daily');
+    } else if (id === 'hfmref') {
+      if (demoChance(rng, 0.6)) addMed('Bisoprolol', [1.25, 2.5, 5], 'once_daily');
+      if (demoChance(rng, 0.5)) addMed('Losartan', [25, 50, 100], 'once_daily');
+      if (demoChance(rng, 0.5)) addMed('Dapagliflozin', [10], 'once_daily');
+    } else if (id === 'hfpef') {
+      if (demoChance(rng, 0.6)) addMed('Empagliflozin', [10], 'once_daily');
+      if (htn && demoChance(rng, 0.6)) addMed('Amlodipine', [5, 10], 'once_daily');
+    } else {
+      if (b.ts_tang_huyet_ap && demoChance(rng, 0.8)) addMed('Amlodipine', [5, 10], 'once_daily');
+      if (dm && demoChance(rng, 0.8)) addMed('Metformin', [500, 850], 'twice_daily');
+    }
+    if (sc.decomp || (sc.hf && edema > 0 && demoChance(rng, 0.5))) {
+      addMed('Furosemide', sc.decomp ? [40, 80, 120] : [20, 40], 'once_daily');
+    }
+    const loop = meds.find(function (m) { return m.name === 'Furosemide'; });
+    b.dang_dung_loi_tieu_quai_uong = Boolean(loop);
+    if (loop) n.lieu_loi_tieu_quai_ngay = loop.dose;
+
+    // ECG / X-quang khớp mạch, rung nhĩ, LVEF, thông số lâm sàng
+    const lbbb = sc.hf && n.cls_lvef <= 35 && demoChance(rng, 0.3);
+    const ecg = {
+      rhythm: af ? 'atrial_fibrillation' : 'sinus',
+      rate: demoClamp(n.mach, 20, 250),
+      qrs_ms: lbbb ? demoInt(rng, 130, 160) : demoInt(rng, 80, 118),
+      qtc_ms: demoInt(rng, 400, 470),
+      lbbb: lbbb,
+      pathological_q: cad && demoChance(rng, 0.6)
+    };
+    const xray = {
+      ctr: demoNum(rng, sc.ctr[0], sc.ctr[1], 2),
+      pulmonary_congestion: sc.decomp ? demoChance(rng, 0.85) : demoChance(rng, 0.08),
+      pleural_effusion: sc.decomp ? demoChance(rng, 0.35) : demoChance(rng, 0.03)
+    };
+
+    const note = sc.hf
+      ? ('Ca demo (' + sc.label + '): ' + (dysp >= 1 ? 'khó thở khi ' + (dysp >= 3 ? 'nghỉ' : 'gắng sức') : 'không khó thở rõ') +
+         (edema > 0 ? ', phù chi dưới' : '') + (n.bien_thien_can_nang_7ngay >= 1.5 ? ', tăng cân ' + n.bien_thien_can_nang_7ngay + ' kg/7 ngày' : '') + '.')
+      : 'Ca demo (' + sc.label + '): tái khám kiểm soát yếu tố nguy cơ, không triệu chứng suy tim.';
+
+    return {
+      scenario: id, label: sc.label, nyha: nyha, numbers: n, booleans: b, scales: s, text: text,
+      diagnoses: dx.slice(), medications: meds, allergies: [], ecg: ecg, xray: xray, abnormalDetail: detail,
+      clinicalNote: note, infoSource: demoPick(rng, ['Người bệnh', 'Người nhà', 'Giấy tờ mang theo']),
+      orthostatic: [
+        { position: 'sitting', minuteAfter: 0, systolic: n.huyet_ap_tam_thu, diastolic: n.huyet_ap_tam_truong, heartRate: n.mach },
+        { position: 'standing', minuteAfter: demoPick(rng, [1, 3]), systolic: n.ha_tam_thu_dung,
+          diastolic: demoClamp(n.huyet_ap_tam_truong + demoInt(rng, -4, 4), 40, n.ha_tam_thu_dung - 15), heartRate: n.mach + demoInt(rng, 2, 12) }
+      ],
+      weightPrev7d: demoRound(n.can_nang_kg - n.bien_thien_can_nang_7ngay, 1)
+    };
+  }
+
+  // Kẹp giá trị vào miền hợp lệ của định nghĩa trường (minValue/maxValue hoặc validationRule.min/max).
+  function demoFitNumber(fd, value) {
+    const attrs = (fd && fd.validationRule) || {};
+    const lo = [fd && fd.minValue, attrs.min, attrs.minimum].find(function (x) { return typeof x === 'number'; });
+    const hi = [fd && fd.maxValue, attrs.max, attrs.maximum].find(function (x) { return typeof x === 'number'; });
+    let v = value;
+    if (lo !== undefined) v = Math.max(lo, v);
+    if (hi !== undefined) v = Math.min(hi, v);
+    if (fd && fd.dataType === 'integer') v = Math.round(v);
+    return v;
+  }
+  /* DEMO-GEN:END */
+
+  function demoOptionCode(o) { return o.optionCode || o.code; }
+
+  // Giá trị sinh cho từng trường: trả về { skip: true } khi không có dữ liệu phù hợp.
+  function demoValueForField(fd, gen) {
+    const code = fd.code;
+    const options = (fd.options || []).filter(function (o) { return o.isActive !== false; });
+    if (code === 'ecg_12_chuyen_dao') return { value: gen.ecg };
+    if (code === 'xquang_nguc_thang') return { value: gen.xray };
+    if (code === 'diagnoses') return { value: gen.diagnoses };
+    if (code === 'medications') return { value: gen.medications };
+    if (code === 'allergies') return { value: gen.allergies };
+    if (Object.hasOwn(gen.scales, code)) return { value: gen.scales[code], numeric: true };
+    if (Object.hasOwn(gen.numbers, code)) {
+      return { value: demoFitNumber(fd, gen.numbers[code]), numeric: true };
+    }
+    if (fd.dataType === 'boolean') {
+      return Object.hasOwn(gen.booleans, code) ? { value: gen.booleans[code] } : { skip: true };
+    }
+    if (code === 'nyha_hien_tai' || code === 'thay_doi_nyha') {
+      const o = options.find(function (x) { return demoOptionCode(x) === gen.nyha; });
+      return o ? { value: demoOptionCode(o), option: o } : { skip: true };
+    }
+    if (fd.dataType === 'multi_choice') {
+      const picked = options.filter(function (x) { return gen.abnormalDetail.indexOf(demoOptionCode(x)) >= 0; });
+      return picked.length ? { value: picked.map(demoOptionCode), options: picked } : { skip: true };
+    }
+    if (fd.dataType === 'single_choice') return { skip: true };
+    if (fd.dataType === 'date') return { value: 'visit-date', date: true };
+    if (fd.dataType === 'text') {
+      if (Object.hasOwn(gen.text, code)) return { value: String(gen.text[code]).slice(0, (fd.validationRule && fd.validationRule.maxLength) || 120) };
+      if (code === 'ghi_chu_lam_sang') return { value: gen.clinicalNote.slice(0, 500) };
+      return { skip: true };
+    }
+    return { skip: true };
+  }
+
+  // Danh sách trường sẽ được điền (chỉ trường nhập, bỏ qua tự động / hệ thống / hành chính).
+  function demoEncounterTargets() {
+    const enc = state.encounter;
+    const nurse = state.user.role === 'nurse';
+    const out = [];
     enc.formStructure.sections.forEach(function (section) {
       const intake = isNurseSection(section);
       if ((nurse && !intake) || (!nurse && intake && !enc.nurseSectionsUnlocked)) return;
       (section.fields || []).forEach(function (placement) {
         const fd = enc.defById[placement.fieldDefinitionId];
-        if (!placement.isVisible || !fd) return;
+        if (!placement.isVisible || !fd || placement.isReadonly) return;
         const entryRole = getFieldEntryRole(placement, fd, section.sectionCode, enc.fieldMetadata);
         if (entryRole === 'auto' || (nurse && entryRole === 'doctor') ||
-            ['computed', 'patient', 'visit'].includes(fd.storageLevel)) return;
-        const code = fd.code;
-        const item = makeEmptyVisitValue(enc.visit.id, fd, 'answered');
-        const numeric = fd.dataType === 'integer' || fd.dataType === 'number';
-        const attrs = fd.validationRule || {};
-        const supportedOptions = (fd.options || []).filter(function (option) { return option.isActive !== false; });
-        const choice = supportedOptions.find(function (option) { return option.code === demoOption[code]; }) || supportedOptions[0];
-        let value;
-        if (Object.hasOwn(typedSamples, code)) {
-          value = typedSamples[code];
-        } else if (numeric || V12_SCALE_SPECS[code] || code === 'danh_gia_suy_yeu_frailty') {
-          value = demoNumbers[code] ?? attrs.min ?? attrs.minimum ?? 1;
-          value = Math.min(attrs.max ?? attrs.maximum ?? Infinity, Math.max(attrs.min ?? attrs.minimum ?? -Infinity, value));
-          if (fd.dataType === 'integer') value = Math.round(value);
-          item.valueNum = value;
-          item.unit = fd.canonicalUnit || null;
-        } else if (fd.dataType === 'boolean') {
-          value = demoPositive.has(code);
-          item.valueBool = value;
-        } else if ((fd.dataType === 'single_choice' || fd.dataType === 'multi_choice') && choice) {
-          value = choice.code;
-          if (fd.dataType === 'single_choice') item.fieldOptionId = choice.id;
-          else item.selectedOptions = [{ fieldOptionId: choice.id }];
-        } else if (fd.dataType === 'date') {
-          item.valueDate = measuredAt.slice(0, 10);
-        } else if (fd.dataType === 'text') {
-          item.valueText = (demoText[code] || 'Dữ liệu demo').slice(0, attrs.maxLength || 120);
-        } else {
-          return;
-        }
-        if (isV12StructuredAnswerCode(code, fd)) {
-          item.answer = { value_state: 'answered', value: value };
-          if (isTimedLabCode(code, fd)) {
-            item.answer.measuredAt = measuredAt;
-            const unit = WF_CONTRACT_UNITS[code] || fd.canonicalUnit;
-            if (unit) item.answer.unit = unit;
-          }
-        }
-        delete enc.savedUnknownCodes[code];
-        delete enc.unlockedUnknownCodes[code];
-        delete enc.fieldErrors[code];
-        enc.valuesByDefId[fd.id] = item;
+            ['computed', 'patient', 'visit'].includes(fd.storageLevel) || fd.isCalculated) return;
+        out.push({ fd: fd });
       });
     });
+    return out;
+  }
+
+  function demoEncounterStart() {
+    if (!demoEncounterAvailable()) return;
+    const enc = state.encounter;
+    const filled = demoEncounterTargets().filter(function (t) { return enc.valuesByDefId[t.fd.id]; }).length +
+      (state.user.role === 'doctor' && (String(enc.clinicalNote || '').trim() || String(enc.infoSource || '').trim()) ? 1 : 0);
+    if (filled > 0) {
+      openModal({ type: 'demo-overwrite-confirm', filledCount: filled });
+      return;
+    }
+    demoEncounter({ overwrite: true });
+  }
+
+  function demoEncounter(opts) {
+    const overwrite = !opts || opts.overwrite !== false;
+    const enc = state.encounter;
+    if (!demoEncounterAvailable()) return;
+    const nurse = state.user.role === 'nurse';
+    // Mọi quan sát có thời điểm đo đều đặt đúng thời điểm lượt khám (không tạo lịch sử xét nghiệm quá khứ).
+    const measuredAt = new Date(Math.min(Date.now(), Date.parse(enc.visit.visitDate))).toISOString();
+    const existing = {};
+    ['chieu_cao_cm', 'can_nang_kg', 'huyet_ap_tam_thu', 'huyet_ap_tam_truong', 'mach', 'cls_lvef'].forEach(function (code) {
+      const fd = enc.defByCode && enc.defByCode[code];
+      const v = fd && enc.valuesByDefId[fd.id];
+      if (!overwrite && v && v.valueState === 'answered') {
+        const num = (v.answer && typeof v.answer === 'object' && v.answer.value_state === 'answered') ? Number(v.answer.value) : Number(v.valueNum);
+        if (isFinite(num)) existing[code] = num;
+      }
+    });
+    const pt = enc.patient;
+    const gen = demoGenerateCase(demoSecureRng(), {
+      age: pt ? computeAge(pt, enc.visit.visitDate) : null,
+      sex: pt && pt.sex === 'female' ? 'female' : 'male',
+      existing: existing
+    });
+    demoEncounterTargets().forEach(function (target) {
+      const fd = target.fd;
+      const code = fd.code;
+      if (!overwrite && enc.valuesByDefId[fd.id]) return;
+      const r = demoValueForField(fd, gen);
+      if (r.skip) return;
+      const item = makeEmptyVisitValue(enc.visit.id, fd, 'answered');
+      let value = r.value;
+      if (r.numeric) {
+        item.valueNum = value;
+        item.unit = fd.canonicalUnit || null;
+      } else if (fd.dataType === 'boolean') {
+        item.valueBool = value;
+      } else if (r.option) {
+        item.fieldOptionId = r.option.id;
+      } else if (r.options) {
+        item.selectedOptions = r.options.map(function (o) { return { fieldOptionId: o.id }; });
+      } else if (r.date) {
+        item.valueDate = measuredAt.slice(0, 10);
+        value = item.valueDate;
+      } else if (fd.dataType === 'text') {
+        item.valueText = value;
+      }
+      if (isV12StructuredAnswerCode(code, fd)) {
+        item.answer = { value_state: 'answered', value: value };
+        if (isTimedLabCode(code, fd)) {
+          item.answer.measuredAt = measuredAt;
+          const unit = WF_CONTRACT_UNITS[code] || fd.canonicalUnit;
+          if (unit) item.answer.unit = unit;
+        }
+      }
+      delete enc.savedUnknownCodes[code];
+      delete enc.unlockedUnknownCodes[code];
+      delete enc.fieldErrors[code];
+      enc.valuesByDefId[fd.id] = item;
+    });
     if (!nurse) {
-      enc.clinicalNote = 'Ca demo: khó thở khi gắng sức và phù mắt cá.';
-      enc.infoSource = 'Bệnh nhân demo';
+      if (overwrite || !String(enc.clinicalNote || '').trim()) enc.clinicalNote = gen.clinicalNote;
+      if (overwrite || !String(enc.infoSource || '').trim()) enc.infoSource = gen.infoSource;
     }
-    if (nurse || enc.nurseSectionsUnlocked) {
-      enc.orthostaticBp = [
-        { position: 'sitting', minuteAfter: 0, systolic: 124, diastolic: 76, heartRate: 76, measuredAt: measuredAt, note: 'Demo' },
-        { position: 'standing', minuteAfter: 1, systolic: 118, diastolic: 73, heartRate: 80, measuredAt: measuredAt, note: 'Demo' }
-      ];
+    if ((nurse || enc.nurseSectionsUnlocked) && (overwrite || !(enc.orthostaticBp || []).length)) {
+      enc.orthostaticBp = gen.orthostatic.map(function (row) {
+        return Object.assign({ measuredAt: measuredAt, note: 'Demo' }, row);
+      });
     }
-    enc.weightPrev7d = '67';
+    if (overwrite || !String(enc.weightPrev7d || '').trim()) enc.weightPrev7d = String(gen.weightPrev7d);
     markEncounterDirty();
     render();
-    toast('Đã điền dữ liệu demo vào các ô có thể sửa.', 'success');
+    toast('Đã sinh dữ liệu demo (' + gen.label + ') vào các ô nhập được.', 'success');
   }
 
   function fillDemoModal() {
@@ -12047,9 +12528,15 @@
 
   function fillDemoPrescription() {
     const wf = state.workflow;
+    const rng = demoSecureRng();
+    const rx = demoPick(rng, [
+      { name: 'Bisoprolol', code: 'bisoprolol', doses: [1.25, 2.5, 3.75, 5], times: 1 },
+      { name: 'Carvedilol', code: 'carvedilol', doses: [3.125, 6.25, 12.5], times: 2 },
+      { name: 'Metoprolol', code: 'metoprolol', doses: [12.5, 25, 50], times: 2 }
+    ]);
     wf.selectedPrescription = { value_state: 'answered', listState: 'known', items: [
-      { id: 'demo-rx', display: 'Bisoprolol (demo)', ingredientCode: 'bisoprolol', atcCode: null,
-        detailState: 'answered', dose: 1.25, doseUnit: 'mg', timesPerDay: 1, route: 'oral',
+      { id: 'demo-rx', display: rx.name + ' (demo)', ingredientCode: rx.code, atcCode: null,
+        detailState: 'answered', dose: demoPick(rng, rx.doses), doseUnit: 'mg', timesPerDay: rx.times, route: 'oral',
         action: 'start', replacesMedicationId: null, therapeuticGroup: 'beta_blocker' }
     ] };
     wf.unselectedReasons = Object.fromEntries(wfM3OmittedGroups(wf, wf.selectedPrescription).map(function (group) {
@@ -12627,9 +13114,18 @@
     const target = ev.target.closest('button, a, [data-ed-section], [data-ed-field]');
     if (!target) return;
 
+    const demoOverwriteMode = target.getAttribute('data-demo-overwrite');
+    if (demoOverwriteMode) {
+      if (state.modal && state.modal.type === 'demo-overwrite-confirm') {
+        closeModal();
+        demoEncounter({ overwrite: demoOverwriteMode === 'all' });
+      }
+      return;
+    }
+
     const demoScope = target.getAttribute('data-demo-fill');
     if (demoScope) {
-      if (demoScope === 'encounter') demoEncounter();
+      if (demoScope === 'encounter') demoEncounterStart();
       else if (demoScope === 'prescription') fillDemoPrescription();
       else if (demoScope === 'workflow-manual') fillDemoManualWorkflow();
       else if (demoScope === 'workflow-alerts') {
@@ -15772,6 +16268,19 @@
     if (menu && !menu.contains(ev.target)) closeAccountMenu(menu.contains(document.activeElement));
   }, { capture: true, passive: true });
 
+  // UI-01: khi đang lọc "Chưa điền", cập nhật danh sách ngay sau khi nhập/xóa xong một giá trị
+  // (dùng sự kiện change để không làm mất con trỏ khi đang gõ).
+  document.addEventListener('change', function (ev) {
+    const t = ev.target;
+    if (!t || state.screen !== 'encounter' || !state.encounter || state.encounter.fieldFilter !== 'unfilled') return;
+    if (!t.closest || !t.closest('.form-canvas') || t.id === 'enc-field-search') return;
+    if (!/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName)) return;
+    global.setTimeout(function () {
+      if (state.screen !== 'encounter' || state.encounter.fieldFilter !== 'unfilled') return;
+      renderPreservingEditorScroll();
+    }, 0);
+  });
+
   global.matchMedia('(max-width: 1024px)').addEventListener('change', function (ev) {
     const active = document.activeElement;
     const inNavigation = active && active.closest('.mobile-topbar, .mobile-drawer, .sidebar, .topbar__sidebar-btn');
@@ -15866,6 +16375,7 @@
      Boot
      ------------------------------------------------------------------------ */
   async function boot() {
+    await loadPublicConfig();
     if (api.hasStoredToken()) {
       try {
         state.user = await api.getCurrentUser();

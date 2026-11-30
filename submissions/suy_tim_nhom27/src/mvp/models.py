@@ -211,6 +211,7 @@ class AppUser(BaseModel):
     rowVersion: int
     createdAt: datetime
     updatedAt: datetime
+    permissions: list[str] | None = None
 
 
 class LoginRequest(BaseModel):

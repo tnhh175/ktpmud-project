@@ -64,7 +64,7 @@ from .models import (
     UserListResponse,
     UserRole,
 )
-from .permissions import CATALOG, PROTECTED, ROLES, is_granted, permission_available
+from .permissions import CATALOG, PROTECTED, ROLES, is_granted, locked_reason, permission_available
 from .temporary_credentials import clear_expired, credential_key, storage_available, store_credential
 from .patients import record_request_row_to_dict
 from .visits import (
@@ -106,8 +106,8 @@ def permission_matrix(conn):
     return {'roles': list(ROLES), 'permissions': [
         {'code': code, 'labelVi': label,
          'grants': {role: grants.get((role, code), False) for role in ROLES},
-         'editable': {role: role in eligible and not (role == 'admin' and code in PROTECTED)
-                      for role in ROLES}}
+         'editable': {role: locked_reason(role, code) is None for role in ROLES},
+         'lockedReason': {role: locked_reason(role, code) for role in ROLES}}
         for code, (label, _, eligible) in CATALOG.items()
     ]}
 

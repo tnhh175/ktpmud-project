@@ -270,6 +270,12 @@ def create_app(
             )
         return {"status": "ok", "persistence": "postgres"}
 
+    @app.get("/api/v1/config/public", tags=["System"], operation_id="getPublicConfig")
+    def public_config() -> dict[str, bool]:
+        # HF_DEMO_TOOLS: mặc định bật; "0"/"false"/"off"/"no" tắt công cụ sinh dữ liệu demo.
+        raw = os.environ.get("HF_DEMO_TOOLS", "1").strip().lower()
+        return {"demoToolsEnabled": raw not in {"0", "false", "off", "no"}}
+
     def get_openapi_yaml() -> Response:
         if not _OPENAPI_PATH.is_file():
             raise ProblemError(

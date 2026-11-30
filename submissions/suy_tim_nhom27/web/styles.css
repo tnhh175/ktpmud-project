@@ -5916,3 +5916,38 @@ button {
     justify-content: center;
   }
 }
+
+/* UI-04: ô phân quyền bị khóa kèm lý do */
+.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.perm-cell--locked { background: rgba(120, 130, 145, 0.12); cursor: help; }
+.perm-cell--locked input { cursor: not-allowed; }
+
+/* UI-02: nút sinh dữ liệu demo đặt trên thẻ tên người dùng ở thanh bên */
+.sidebar__demo { display: flex; width: 100%; }
+.sidebar-demo-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 1px dashed #475569;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-on-dark-muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--t-fast), color var(--t-fast);
+}
+.sidebar-demo-btn:hover, .sidebar-demo-btn:focus-visible { background: #1E293B; color: #FFFFFF; }
+.sidebar-demo-btn .icon { width: 14px; height: 14px; flex: none; }
+.shell.is-sidebar-collapsed .sidebar__demo { justify-content: center; }
+.shell.is-sidebar-collapsed .sidebar-demo-btn { width: 40px; padding: 6px; }
+.shell.is-sidebar-collapsed .sidebar-demo-btn__label { display: none; }
+.mobile-drawer .sidebar__demo { margin-top: 10px; padding: 0 4px; }
+.mobile-drawer .sidebar-demo-btn { min-height: 44px; }
+.shell.is-sidebar-collapsed .mobile-drawer .sidebar__demo { justify-content: stretch; }
+.shell.is-sidebar-collapsed .mobile-drawer .sidebar-demo-btn { width: 100%; padding: 6px 10px; }
+.shell.is-sidebar-collapsed .mobile-drawer .sidebar-demo-btn__label { display: inline; }

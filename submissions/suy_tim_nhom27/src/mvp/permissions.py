@@ -15,7 +15,7 @@ CATALOG = {
     'patients.create': ('Tạo bệnh nhân', ('doctor', 'nurse'), ('doctor', 'nurse')),
     'patients.update': ('Sửa hành chính bệnh nhân', ('doctor', 'nurse'), ('doctor', 'nurse')),
     'records.requests.read': ('Xem yêu cầu về hồ sơ', ('doctor', 'nurse'), ('doctor', 'nurse')),
-    'records.requests.write': ('Gửi và hủy yêu cầu về hồ sơ', ('nurse',), ('nurse',)),
+    'records.requests.write': ('Gửi và hủy yêu cầu về hồ sơ', ('nurse',), ('doctor', 'nurse')),
     'visits.create': ('Tạo lượt khám', ('nurse',), ('nurse',)),
     'visits.mine': ('Xem lượt khám đã nhận', ('doctor',), ('doctor',)),
     'visits.intake_list': ('Xem lượt đã tiếp nhận', ('nurse',), ('nurse',)),
@@ -37,6 +37,26 @@ CATALOG = {
 PROTECTED = frozenset({'accounts.manage', 'permissions.manage'})
 
 
+LOCK_PROTECTED = 'Quyền quản trị cốt lõi, không thể thu hồi'
+LOCK_K8 = 'Tách biệt dữ liệu lâm sàng khỏi Quản trị viên (K8)'
+LOCK_ADMIN_ONLY = 'Chức năng quản trị, chỉ dành cho Quản trị viên'
+LOCK_SCOPE = 'Ngoài phạm vi chuyên môn của vai trò'
+
+
+def locked_reason(role, code):
+    """Why a role/permission cell cannot be edited, or None when it is editable."""
+    eligible = CATALOG[code][2]
+    if role == 'admin' and code in PROTECTED:
+        return LOCK_PROTECTED
+    if role in eligible:
+        return None
+    if role == 'admin':
+        return LOCK_K8
+    if 'admin' in eligible:
+        return LOCK_ADMIN_ONLY
+    return LOCK_SCOPE
+
+
 def permission_available(conn):
     return bool(conn.execute("SELECT to_regclass('public.role_permission') AS relation").fetchone()['relation'])
 
@@ -53,6 +73,17 @@ def is_granted(conn, role, permission):
         (role, permission),
     ).fetchone()
     return bool(row and row['granted'])
+
+
+def effective_permissions(conn, role):
+    """Sorted codes currently granted to a role (the same rule the endpoint guards use)."""
+    if not permission_available(conn):
+        return sorted(code for code, (_, defaults, eligible) in CATALOG.items()
+                      if role in eligible and role in defaults)
+    rows = conn.execute('SELECT permission_code FROM role_permission WHERE role=%s AND granted',
+                        (role,)).fetchall()
+    return sorted(row['permission_code'] for row in rows
+                  if row['permission_code'] in CATALOG and role in CATALOG[row['permission_code']][2])
 
 
 def require_grant(conn, role, permission):

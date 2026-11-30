@@ -3801,6 +3801,29 @@ paths:
       - doctor
       description: 'Vai trò: doctor. Lượt in_progress/confirmed chỉ assignedDoctorId truy cập; người khác
         403 VISIT_LOCKED_BY_OTHER_DOCTOR. '
+  /config/public:
+    get:
+      tags:
+      - System
+      operationId: getPublicConfig
+      summary: Cấu hình công khai của máy chủ (không cần đăng nhập)
+      description: 'Trả về cờ `demoToolsEnabled` cho biết giao diện có được hiện công cụ sinh dữ liệu
+        demo hay không. Điều khiển bằng biến môi trường `HF_DEMO_TOOLS` (mặc định bật; `0`/`false` tắt).
+
+        '
+      security: []
+      responses:
+        '200':
+          description: Cấu hình công khai
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - demoToolsEnabled
+                properties:
+                  demoToolsEnabled:
+                    type: boolean
   /auth/password-reset-requests:
     post:
       tags:
@@ -4302,6 +4325,10 @@ components:
               labelVi: {type: string}
               grants: {type: object, additionalProperties: {type: boolean}}
               editable: {type: object, additionalProperties: {type: boolean}}
+              lockedReason:
+                type: object
+                description: Lý do không sửa được ô (null nếu sửa được), theo vai trò.
+                additionalProperties: {type: [string, 'null']}
     UserRole:
       type: string
       x-db-enum: user_role
@@ -4450,6 +4477,14 @@ components:
           type: string
           format: date-time
           title: Updatedat
+        permissions:
+          anyOf:
+          - type: array
+            items:
+              type: string
+          - type: 'null'
+          title: Permissions
+          description: Mã quyền hiệu lực của người dùng hiện tại (chỉ có ở đăng nhập, làm mới và /auth/me).
       type: object
       required:
       - id

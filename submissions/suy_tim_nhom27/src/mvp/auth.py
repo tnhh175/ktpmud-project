@@ -18,7 +18,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 import psycopg
 
 from .audit import record_audit_log
-from .permissions import CATALOG, is_granted
+from .permissions import CATALOG, effective_permissions, is_granted
 from .temporary_credentials import revoke_credential, storage_available
 from .db import normalize_ip, to_iso
 from .models import (
@@ -212,6 +212,12 @@ def user_row_to_schema_dict(row: dict[str, Any]) -> dict[str, Any]:
         "createdAt": to_iso(row["created_at"]),
         "updatedAt": to_iso(row["updated_at"]),
     }
+
+
+def _with_permissions(request: Request, user: dict[str, Any]) -> dict[str, Any]:
+    with request.app.state.pool.connection() as conn:
+        user["permissions"] = effective_permissions(conn, user["role"])
+    return user
 
 
 @dataclass(frozen=True)
@@ -542,7 +548,7 @@ def login(body: LoginRequest, request: Request) -> dict[str, Any]:
         "refreshToken": refresh_raw,
         "tokenType": "Bearer",
         "expiresIn": ACCESS_TOKEN_TTL_SECONDS,
-        "user": user_row_to_schema_dict(user_dict),
+        "user": _with_permissions(request, user_row_to_schema_dict(user_dict)),
     }
 
 
@@ -726,7 +732,7 @@ def refresh_token(body: RefreshTokenRequest, request: Request) -> dict[str, Any]
         "refreshToken": new_refresh,
         "tokenType": "Bearer",
         "expiresIn": ACCESS_TOKEN_TTL_SECONDS,
-        "user": user_row_to_schema_dict(user_dict),
+        "user": _with_permissions(request, user_row_to_schema_dict(user_dict)),
     }
 
 
@@ -773,8 +779,8 @@ def logout(
 
 
 @router.get("/me", operation_id="getCurrentUser", response_model=AppUser)
-def get_current_user(principal: Principal = Depends(get_current_principal)) -> dict[str, Any]:
-    return {
+def get_current_user(request: Request, principal: Principal = Depends(get_current_principal)) -> dict[str, Any]:
+    return _with_permissions(request, {
         "id": str(principal.user_id),
         "username": principal.username,
         "fullName": principal.full_name,
@@ -784,7 +790,7 @@ def get_current_user(principal: Principal = Depends(get_current_principal)) -> d
         "rowVersion": principal.row_version,
         "createdAt": to_iso(principal.created_at),
         "updatedAt": to_iso(principal.updated_at),
-    }
+    })
 
 
 PASSWORD_RESET_GENERIC_MESSAGE = (

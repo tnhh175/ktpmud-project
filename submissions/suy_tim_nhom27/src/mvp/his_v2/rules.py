@@ -149,20 +149,25 @@ def run_v2(module,snapshot,rules,legacy_output):
     out=deepcopy(legacy_output)
     out.update(rulesVersion='mock-2.0',clinicalUse=False,displayLabel=rules['displayLabel'])
     if module=='M2':
-        # v2 deduplicates dated results automatically; v1.2 keeps reuse confirmation.
+        # Suggestions come from the rules and this visit's data only. A result already on
+        # file never removes a suggestion; it is attached as reference evidence and the
+        # doctor decides whether to repeat the test. No duplicate lock for v2.
+        for key,entry in out['goi_y_chi_dinh'].items():
+            if entry.get('trang_thai')=='Đã có kết quả gần đây':
+                out['goi_y_chi_dinh'][key]={'trang_thai':'Không đề xuất','ly_do':'Chưa có luật đề xuất mục này; bác sĩ tự đánh giá, không có nghĩa là không cần làm.'}
+        out['khoa_trung_lap']=[]
         suspected=(snapshot.get('effective_m1',{}).get('stage') in ('A','B','C','D') or
                    any(val(k) is True for k in SYMPTOMS+RISKS))
         if suspected:
             matched+=['2.1','2.2']
             for key in ('bnp_ntprobnp','ecg','sieu_am_tim','xquang','cong_thuc_mau','ure_creatinin_egfr',
                         'kali_natri','chuc_nang_gan','duong_huyet_hba1c','tsh','ferritin_tsat'):
-                if out['goi_y_chi_dinh'][key]['trang_thai']!='Đã có kết quả gần đây':
-                    out['goi_y_chi_dinh'][key]={'trang_thai':'Đề xuất','ly_do':'Luật 2.1–2.2; bác sĩ xác minh chỉ định, không tạo y lệnh tự động.'}
+                out['goi_y_chi_dinh'][key]={'trang_thai':'Đề xuất','ly_do':'Luật 2.1–2.2; bác sĩ xác minh chỉ định, không tạo y lệnh tự động.'}
         for key,evidence in snapshot.get('recentTestEvidence',{}).items():
-            out['goi_y_chi_dinh'][key]={'trang_thai':'Đã có kết quả gần đây',
-                'ly_do':'Kết quả hợp lệ trong cửa sổ 30 ngày của mock; bác sĩ rà soát nhu cầu đo lại.',
-                'evidenceObservationIds':evidence.get('observationIds',[evidence['id']])}
-            if key not in out['khoa_trung_lap']:out['khoa_trung_lap'].append(key)
+            entry=out['goi_y_chi_dinh'][key]
+            entry['evidenceObservationIds']=evidence.get('observationIds',[evidence['id']])
+            if entry['trang_thai']=='Đề xuất':
+                entry['ly_do']+=' Đã có kết quả trong lượt khám này (xem mục tham khảo); bác sĩ cân nhắc có cần đo lại.'
         ecg=val('ecg_12_chuyen_dao') or {}
         if numeric('cls_lvef','lte',40) and (val('dau_nguc') is True or val('ts_benh_mach_vanh_nmct') is True or ecg.get('pathological_q') is True):
             matched.append('2.3')

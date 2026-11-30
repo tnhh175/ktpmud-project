@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from .audit import record_audit_log
 from .care import ACCESS_EXISTS_SQL, has_record_status_schema, require_patient_access
 from .auth import Principal, get_client_ip, get_request_id, require_role
+from .permissions import is_granted
 from .db import compute_pagination, num_to_json, parse_if_match, to_date_iso, to_iso
 from .models import (
     CreatePatientRecordRequest,
@@ -925,10 +926,12 @@ def create_visit(
 def record_request_row_to_dict(
     row: dict[str, Any],
     principal: Principal | None = None,
+    can_write: bool = True,
 ) -> dict[str, Any]:
     can_cancel = bool(
         principal is not None
-        and principal.role == "nurse"
+        and can_write
+        and principal.role in ("nurse", "doctor")
         and row["status"] == "pending"
         and str(row["requested_by"]) == str(principal.user_id)
     )
@@ -985,7 +988,8 @@ def list_patient_record_requests(
             """,
             (str(patientId),),
         ).fetchall()
-    return {"items": [record_request_row_to_dict(r, principal) for r in rows]}
+        can_write = is_granted(conn, principal.role, "records.requests.write")
+    return {"items": [record_request_row_to_dict(r, principal, can_write) for r in rows]}
 
 
 @router.post(
