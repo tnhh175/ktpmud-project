@@ -5951,3 +5951,23 @@ button {
 .shell.is-sidebar-collapsed .mobile-drawer .sidebar__demo { justify-content: stretch; }
 .shell.is-sidebar-collapsed .mobile-drawer .sidebar-demo-btn { width: 100%; padding: 6px 10px; }
 .shell.is-sidebar-collapsed .mobile-drawer .sidebar-demo-btn__label { display: inline; }
+
+/* Account row actions: one "Thao tác" button opening a menu */
+.row-menu { position: relative; display: inline-block; }
+.row-menu > summary { list-style: none; cursor: pointer; }
+.row-menu > summary::-webkit-details-marker { display: none; }
+.row-menu[open] > .row-menu__trigger { background: var(--bg-subtle, #eef2f7); }
+.row-menu__list {
+  position: fixed; z-index: 60; min-width: 200px; padding: 4px;
+  background: var(--bg-surface, #fff); border: 1px solid var(--border-subtle, #d7dde6);
+  border-radius: var(--radius-md, 8px); box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
+  display: flex; flex-direction: column; text-align: left;
+}
+.row-menu__item {
+  display: block; width: 100%; padding: 8px 12px; border: 0; border-radius: 6px;
+  background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; white-space: nowrap;
+}
+.row-menu__item:hover, .row-menu__item:focus-visible { background: var(--bg-subtle, #eef2f7); outline: none; }
+.row-menu__item--danger { color: var(--danger, #c62828); }
+/* Role-permission matrix has no card layout: keep the (scrollable) table on narrow screens. */
+@media (max-width: 1024px) { .table-wrap.table-wrap--always { display: block; overflow-x: auto; } }

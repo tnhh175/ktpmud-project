@@ -2418,20 +2418,22 @@
           (reason ? '<span class="visually-hidden">' + esc(reason) + '</span>' : '') + '</td>';
       }).join('') + '</tr>';
     }).join('') : '';
-    return renderShell('<span class="breadcrumbs__current">Phân quyền</span>',
-      '<div class="page-header"><h1>Phân quyền</h1><div class="table-actions">' +
+    return renderShell('<span class="breadcrumbs__current">Tài khoản &amp; Quyền</span>',
+      '<div class="page-head"><div><h1 class="page-head__title">Quản lý tài khoản &amp; Phạm vi quyền</h1></div></div>' +
+      renderAdminAccountTabs('permissions', Number((state.adminUsers && state.adminUsers.pwPendingCount) || 0)) +
+      '<div class="page-header"><h2 class="card__title" style="margin:0;">Phân quyền theo vai trò</h2><div class="table-actions">' +
       '<button type="button" class="btn btn--secondary" data-action="reload-role-permissions"' + (p.busy ? ' disabled' : '') + '>Tải lại</button>' +
       '<button type="button" class="btn btn--primary" data-action="save-role-permissions"' +
       (p.busy || !Object.keys(p.changes).length ? ' disabled' : '') + '>Lưu phân quyền</button></div></div>' +
       (p.error ? '<p class="banner banner--error" role="alert">' + esc(p.error) + '</p>' : '') +
       (p.busy && !p.data ? '<p role="status">Đang tải phân quyền…</p>' : '') +
-      (p.data ? '<ul class="perm-legend" aria-label="Chú giải ô bị khóa" style="margin:0 0 12px;padding-left:18px;font-size:13px;">' +
+      (p.data ? '<details class="perm-legend-wrap" style="margin:0 0 12px;font-size:13px;"><summary style="cursor:pointer;">Vì sao có ô bị khóa?</summary><ul class="perm-legend" aria-label="Chú giải ô bị khóa" style="margin:6px 0 0;padding-left:18px;">' +
         '<li>Ô xám (khóa) không chỉnh được; rê chuột vào ô để xem lý do.</li>' +
         '<li>Quyền quản trị cốt lõi của Quản trị viên không thể thu hồi.</li>' +
         '<li>Dữ liệu lâm sàng được tách biệt khỏi Quản trị viên (K8) nên không cấp được.</li>' +
         '<li>Quyền ngoài phạm vi chuyên môn của vai trò không cấp được.</li>' +
-        '<li>Thay đổi có hiệu lực ngay ở máy chủ và được ghi vào nhật ký hệ thống.</li></ul>' +
-        '<div class="card table-wrap"><table class="data-table"><thead><tr><th scope="col">Quyền</th>' +
+        '<li>Thay đổi có hiệu lực ngay ở máy chủ và được ghi vào nhật ký hệ thống.</li></ul></details>' +
+        '<div class="card table-wrap table-wrap--always"><table class="data-table"><thead><tr><th scope="col">Quyền</th>' +
       columns.map(function (role) { return '<th scope="col">' + esc(formatRoleShort(role)) + '</th>'; }).join('') +
       '</tr></thead><tbody>' + rows + '</tbody></table></div>' : ''));
   }
@@ -3703,7 +3705,6 @@
     const navItems = (isAdmin
       ? [
           { id: 'admin-accounts', hash: '#/admin/users', label: 'Tài khoản & Quyền', icon: ICONS.users, count: Number((state.adminBadges && state.adminBadges.pwResetPending) || 0) },
-          { id: 'admin-permissions', hash: '#/admin/permissions', label: 'Phân quyền', icon: ICONS.shield },
           { id: 'admin-patients', hash: '#/admin/patients', label: 'Hồ sơ bệnh nhân', icon: ICONS.fileText, count: Number((state.adminBadges && state.adminBadges.recordReqPending) || 0) },
           { id: 'admin-forms', hash: '#/admin/forms', label: 'Biểu mẫu & Phiên bản', icon: ICONS.layers },
           { id: 'admin-audit', hash: '#/admin/audit', label: 'Nhật ký hệ thống', icon: ICONS.list }
@@ -3730,6 +3731,7 @@
 
     const navHtml = navItems.map(function (item) {
       let active = state.screen === item.id;
+      if (!active && state.screen === 'admin-permissions' && item.id === 'admin-accounts') active = true;
       if (!active && isNurse && (state.screen === 'profile' || state.screen === 'encounter') && item.id === 'nurse-intake') {
         active = true;
       }
@@ -10419,9 +10421,71 @@
   /* ------------------------------------------------------------------------
      M6: Admin Accounts & Two-Step Permission Review
      ------------------------------------------------------------------------ */
-  function revealPasswordButton(user) {
-    return '<button type="button" class="btn btn--ghost btn--sm" data-admin-reveal-pw="' +
-      esc(user.id) + '">Xem lại mật khẩu tạm</button>';
+  // One "Thao tác" button per account; the actions open in a small menu.
+  function renderUserActionMenu(u) {
+    const id = esc(u.id);
+    return (
+      '<details class="row-menu" data-row-menu="1">' +
+        '<summary class="btn btn--secondary btn--sm row-menu__trigger" aria-label="Thao tác cho tài khoản ' + esc(u.username) + '">Thao tác <span aria-hidden="true">▾</span></summary>' +
+        '<div class="row-menu__list" role="menu">' +
+          '<button type="button" role="menuitem" class="row-menu__item" data-admin-edit-user="' + id + '">Sửa quyền</button>' +
+          '<button type="button" role="menuitem" class="row-menu__item" data-admin-reveal-pw="' + id + '">Xem lại mật khẩu tạm</button>' +
+          '<button type="button" role="menuitem" class="row-menu__item" data-admin-reset-pw="' + id + '">Đặt lại mật khẩu</button>' +
+          '<button type="button" role="menuitem" class="row-menu__item' + (u.isActive ? ' row-menu__item--danger' : '') + '" data-admin-toggle-lock="' + id + '">' + (u.isActive ? 'Khóa tài khoản' : 'Mở khóa tài khoản') + '</button>' +
+        '</div>' +
+      '</details>'
+    );
+  }
+
+  function closeRowMenus(except) {
+    document.querySelectorAll('details.row-menu[open]').forEach(function (d) { if (d !== except) d.removeAttribute('open'); });
+  }
+
+  // The list is position:fixed so the table's horizontal scroll box cannot clip it.
+  document.addEventListener('toggle', function (ev) {
+    const menu = ev.target;
+    if (!(menu instanceof HTMLElement) || !menu.classList.contains('row-menu') || !menu.open) return;
+    closeRowMenus(menu);
+    const trigger = menu.querySelector('summary');
+    const list = menu.querySelector('.row-menu__list');
+    if (!trigger || !list) return;
+    const r = trigger.getBoundingClientRect();
+    list.style.right = Math.max(8, global.innerWidth - r.right) + 'px';
+    list.style.top = (r.bottom + 4) + 'px';
+    const h = list.offsetHeight;
+    if (r.bottom + 4 + h > global.innerHeight - 8) list.style.top = Math.max(8, r.top - 4 - h) + 'px';
+    const first = list.querySelector('.row-menu__item');
+    if (first) first.focus();
+  }, true);
+  document.addEventListener('click', function (ev) {
+    const inMenu = ev.target.closest && ev.target.closest('details.row-menu');
+    if (!inMenu) { closeRowMenus(null); return; }
+    if (ev.target.closest('.row-menu__item')) setTimeout(function () { inMenu.removeAttribute('open'); }, 0);
+  });
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Escape') return;
+    const open = document.querySelector('details.row-menu[open]');
+    if (!open) return;
+    open.removeAttribute('open');
+    const s = open.querySelector('summary');
+    if (s) s.focus();
+  });
+  global.addEventListener('resize', function () { closeRowMenus(null); });
+  global.addEventListener('scroll', function () { closeRowMenus(null); }, true);
+
+  // Tab bar shared by "Tài khoản & Quyền" and the role-permission matrix (no own sidebar item).
+  function renderAdminAccountTabs(activeTab, pwPending) {
+    const tab = function (key, label) {
+      const on = activeTab === key;
+      return '<button type="button" role="tab" class="tab-btn' + (on ? ' is-active' : '') + '" aria-selected="' + (on ? 'true' : 'false') + '" data-admin-users-tab="' + key + '">' + label + '</button>';
+    };
+    return (
+      '<div class="tabs-bar" role="tablist" aria-label="Quản lý tài khoản">' +
+        tab('accounts', 'Danh sách tài khoản') +
+        tab('reset-requests', 'Yêu cầu cấp lại mật khẩu' + (pwPending > 0 ? ' <span class="tab-badge" data-pw-reset-badge="true">' + esc(pwPending) + '</span>' : '')) +
+        (hasPermission('permissions.manage') ? tab('permissions', 'Phân quyền theo vai trò') : '') +
+      '</div>'
+    );
   }
 
   function renderAdminUsers() {
@@ -10449,10 +10513,7 @@
                         '<td>' + (u.isActive ? '<span class="badge badge--success">Đang hoạt động</span>' : '<span class="badge badge--error">Đã khóa</span>') + '</td>' +
             '<td class="tabular cell-sub">' + esc(formatDateTime(u.lastLoginAt)) + '</td>' +
             '<td style="text-align:right;white-space:nowrap;"><div class="table-actions">' +
-              '<button type="button" class="btn btn--secondary btn--sm" data-admin-edit-user="' + esc(u.id) + '">Sửa quyền</button>' +
-              revealPasswordButton(u) +
-              '<button type="button" class="btn btn--ghost btn--sm" data-admin-reset-pw="' + esc(u.id) + '">Đặt lại MK</button>' +
-              '<button type="button" class="btn ' + (u.isActive ? 'btn--danger-outline' : 'btn--secondary') + ' btn--sm" data-admin-toggle-lock="' + esc(u.id) + '">' + (u.isActive ? 'Khóa' : 'Mở khóa') + '</button>' +
+              renderUserActionMenu(u) +
             '</div></td>' +
           '</tr>'
         );
@@ -10476,10 +10537,7 @@
               '<div><span class="record-card__label">Đăng nhập gần nhất</span>' + esc(formatDateTime(u.lastLoginAt)) + '</div>' +
             '</div>' +
             '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
-              '<button type="button" class="btn btn--secondary btn--sm" data-admin-edit-user="' + esc(u.id) + '">Sửa quyền</button>' +
-              revealPasswordButton(u) +
-              '<button type="button" class="btn btn--ghost btn--sm" data-admin-reset-pw="' + esc(u.id) + '">Đặt lại MK</button>' +
-              '<button type="button" class="btn ' + (u.isActive ? 'btn--danger-outline' : 'btn--secondary') + ' btn--sm" data-admin-toggle-lock="' + esc(u.id) + '">' + (u.isActive ? 'Khóa' : 'Mở khóa') + '</button>' +
+              renderUserActionMenu(u) +
             '</div>' +
           '</article>'
         );
@@ -10565,11 +10623,7 @@
       }
     }
 
-    const tabsHtml =
-      '<div class="tabs-bar" role="tablist" aria-label="Quản lý tài khoản">' +
-        '<button type="button" role="tab" class="tab-btn' + (activeTab === 'accounts' ? ' is-active' : '') + '" aria-selected="' + (activeTab === 'accounts' ? 'true' : 'false') + '" data-admin-users-tab="accounts">Danh sách tài khoản</button>' +
-        '<button type="button" role="tab" class="tab-btn' + (activeTab === 'reset-requests' ? ' is-active' : '') + '" aria-selected="' + (activeTab === 'reset-requests' ? 'true' : 'false') + '" data-admin-users-tab="reset-requests">Yêu cầu cấp lại mật khẩu' + (pwPending > 0 ? ' <span class="tab-badge" data-pw-reset-badge="true">' + esc(pwPending) + '</span>' : '') + '</button>' +
-      '</div>';
+    const tabsHtml = renderAdminAccountTabs(activeTab, pwPending);
 
     const tabContentHtml = activeTab === 'accounts'
       ? (
@@ -11564,7 +11618,7 @@
           (m.code
             ? '<div class="banner banner--success" style="margin-bottom:0;"><div class="banner__main">' + ICONS.key + '<div><p class="banner__title">' + esc(m.title) + '</p><p class="banner__desc">Gửi mã cho người dùng; họ phải đổi mật khẩu khi đăng nhập.' + (m.expiresAt ? ' Hết hạn ' + esc(formatDateTime(m.expiresAt)) + '.' : '') + '</p></div></div></div>' +
               '<div class="bmi-card"><div class="bmi-card__label">Tài khoản: <span class="mono">' + esc(m.username) + '</span></div><div class="bmi-card__value mono" style="font-size:20px;" data-setup-code-value="true">' + esc(m.code) + '</div></div>'
-            : '<div class="banner banner--info" style="margin-bottom:0;"><div class="banner__main">' + ICONS.key + '<div><p class="banner__title">Không còn mật khẩu tạm cho <span class="mono">' + esc(m.username) + '</span></p><p class="banner__desc">Mã đã hết hạn 24 giờ hoặc người dùng đã đổi mật khẩu. Bấm “Đặt lại MK” để cấp mã mới.</p></div></div></div>') +
+            : '<div class="banner banner--info" style="margin-bottom:0;"><div class="banner__main">' + ICONS.key + '<div><p class="banner__title">Không còn mật khẩu tạm cho <span class="mono">' + esc(m.username) + '</span></p><p class="banner__desc">Mã đã hết hạn 24 giờ hoặc người dùng đã đổi mật khẩu. Mở “Thao tác” → “Đặt lại mật khẩu” để cấp mã mới.</p></div></div></div>') +
         '</div>' +
         '<div class="modal__foot"><button type="button" class="btn btn--primary" data-action="close-modal">Đã ghi nhận</button></div>';
     }
@@ -14162,7 +14216,9 @@
     // UI-02 Password reset request tab & row actions
     const adminUsersTab = target.getAttribute('data-admin-users-tab');
     if (adminUsersTab) {
+      if (adminUsersTab === 'permissions') { navigate('#/admin/permissions'); return; }
       state.adminUsers.activeTab = adminUsersTab;
+      if (state.screen === 'admin-permissions') { navigate('#/admin/users'); return; }
       if (adminUsersTab === 'reset-requests') await loadAdminPwResetRequests();
       else render();
       return;
