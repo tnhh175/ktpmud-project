@@ -2698,7 +2698,7 @@ def doctor_bulk_update_patient_record_status(
     # Doctor-only: nurses also hold patients.update, so the permission is keyed by role.
     principal: Principal = Depends(require_role(["doctor"], "patient", {"doctor": "patients.update"})),
 ) -> dict[str, Any]:
-    """A doctor archives / restores records of patients they claimed a visit for (active <-> archived only)."""
+    """Archive assigned patients' records and restore only records this doctor archived."""
     reason = body.reason.strip()
     if len(reason) < 3:
         raise ProblemError(
@@ -2717,6 +2717,7 @@ def doctor_bulk_update_patient_record_status(
     with request.app.state.pool.connection() as conn:
         rows = conn.execute(
             """SELECT p.id, p.patient_code, p.full_name, p.record_status, p.row_version,
+                      p.record_status_updated_by,
                       EXISTS (SELECT 1 FROM visit v WHERE v.patient_id = p.id AND v.assigned_doctor_id = %s
                               AND v.status IN ('in_progress', 'confirmed')) AS mine
                FROM patient p WHERE p.id = ANY(%s::uuid[]) ORDER BY p.id FOR UPDATE OF p""",
@@ -2735,6 +2736,10 @@ def doctor_bulk_update_patient_record_status(
             if pt["record_status"] != source:
                 skipped.append({"id": pid, "patientCode": pt["patient_code"],
                                 "reason": "Hồ sơ đang bị khóa, liên hệ Quản trị viên"})
+                continue
+            if source == "archived" and pt["record_status_updated_by"] != principal.user_id:
+                skipped.append({"id": pid, "patientCode": pt["patient_code"],
+                                "reason": "Bác sĩ chỉ được hủy lưu trữ hồ sơ do chính mình lưu trữ"})
                 continue
             _apply_record_status(conn, pt, body.recordStatus, reason, principal, req_id, ip_addr, bulk=True)
             updated.append({"id": pid, "patientCode": pt["patient_code"], "fullName": pt["full_name"],

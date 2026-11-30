@@ -4252,13 +4252,14 @@
   /* ------------------------------------------------------------------------
      M2: Patient List
      ------------------------------------------------------------------------ */
-  // Bác sĩ lưu trữ / hủy lưu trữ hồ sơ bệnh nhân mình phụ trách.
+  // Bác sĩ lưu trữ hồ sơ bệnh nhân mình phụ trách và chỉ hủy lưu trữ hồ sơ do mình lưu trữ.
   function canDoctorArchive() {
     return Boolean(state.user && state.user.role === 'doctor' && hasPermission('patients.update'));
   }
 
   function doctorBulkEligible(pt, ps) {
-    return (pt.recordStatus || 'active') === (ps.archived ? 'archived' : 'active');
+    if (!ps.archived) return (pt.recordStatus || 'active') === 'active';
+    return pt.recordStatus === 'archived' && pt.recordStatusUpdatedBy === state.user.id;
   }
 
   function doctorPatientSelection(ps) {
@@ -4289,8 +4290,13 @@
     const sel = ps.selected || {};
     const docEligible = function (pt) { return doctorBulkEligible(pt, ps); };
     const selCount = canSelect ? doctorPatientSelection(ps).length : 0;
-    const eligibleCount = canSelect ? ps.items.filter(function (it) { return docEligible(it.patient); }).length : 0;
-    const docTitle = 'Hồ sơ đang bị khóa, liên hệ Quản trị viên';
+    const eligibleCount = ps.items.filter(function (it) { return docEligible(it.patient); }).length;
+    const docTitle = ps.archived
+      ? 'Bạn chỉ có thể hủy lưu trữ hồ sơ do mình lưu trữ.'
+      : 'Hồ sơ đang bị khóa, liên hệ Quản trị viên';
+    const archivedHint = function (pt) {
+      return '<span class="cell-sub">' + (docEligible(pt) ? 'Hủy lưu trữ để mở' : 'Liên hệ Quản trị viên để hủy lưu trữ') + '</span>';
+    };
     const checkCell = function (pt) {
       return canSelect ? '<td class="cell-check">' + renderSelectBox('data-doc-pat-select', pt, sel[pt.id], docEligible(pt), docTitle) + '</td>' : '';
     };
@@ -4310,7 +4316,7 @@
       listHtml =
         '<div class="empty-state" data-empty-patients="true">' +
           '<h3 class="empty-state__title">Chưa có hồ sơ nào được lưu trữ</h3>' +
-          '<p class="empty-state__desc">Hồ sơ bạn lưu trữ sẽ hiện ở đây để xem lại hoặc hủy lưu trữ.</p>' +
+          '<p class="empty-state__desc">Hồ sơ đã lưu trữ của bệnh nhân bạn phụ trách sẽ hiện ở đây.</p>' +
         '</div>';
     } else if (ps.items.length === 0) {
       const hasFilters = Boolean((ps.q && ps.q.trim()) || ps.status || (ps.recordView && ps.recordView !== 'active'));
@@ -4337,7 +4343,7 @@
             '<td><div>' + esc(formatSex(pt.sex)) + '</div><div class="cell-sub">' + esc(formatBirthPrecision(pt)) + '</div></td>' +
             '<td>' + (it.visitCount > 0 ? ('<div class="tabular">' + esc(formatDateTime(it.latestVisitDate)) + '</div><div class="cell-sub">' + it.visitCount + ' lượt khám</div>') : '<span class="cell-sub">Chưa ghi nhận</span>') + '</td>' +
             '<td>' + formatVisitStatusBadge(it.latestVisitStatus, it.latestVisitId, true) + '</td>' +
-            '<td style="text-align:right;">' + (isArchived ? '<span class="cell-sub">Hủy lưu trữ để mở</span>' : '<button type="button" class="btn btn--secondary btn--sm" data-nav="#/patients/' + esc(pt.id) + '">Mở hồ sơ ' + ICONS.arrowRight + '</button>') + '</td>' +
+            '<td style="text-align:right;">' + (isArchived ? archivedHint(pt) : '<button type="button" class="btn btn--secondary btn--sm" data-nav="#/patients/' + esc(pt.id) + '">Mở hồ sơ ' + ICONS.arrowRight + '</button>') + '</td>' +
           '</tr>'
         );
       }).join('');
@@ -4358,14 +4364,14 @@
               '<div><span class="record-card__label">CCCD / Mã HIS</span><span class="mono">' + esc(pt.cccd || '—') + '</span>' + (pt.externalPatientCode ? (' · ' + renderHisCodeInline(pt.externalPatientCode, '')) : '') + '</div>' +
               '<div><span class="record-card__label">Lượt khám gần nhất</span>' + (it.visitCount > 0 ? esc(formatDateTime(it.latestVisitDate) + ' (' + it.visitCount + ' lượt)') : 'Chưa có lượt') + '</div>' +
             '</div>' +
-            (isArchived ? '' : '<div><button type="button" class="btn btn--secondary btn--sm btn--full" data-nav="#/patients/' + esc(pt.id) + '">Mở hồ sơ ' + ICONS.arrowRight + '</button></div>') +
+            '<div>' + (isArchived ? archivedHint(pt) : '<button type="button" class="btn btn--secondary btn--sm btn--full" data-nav="#/patients/' + esc(pt.id) + '">Mở hồ sơ ' + ICONS.arrowRight + '</button>') + '</div>' +
           '</article>'
         );
       }).join('');
 
       const allOn = selCount > 0 && selCount === eligibleCount;
       listHtml =
-        (canDoctorArchive() && ps.recordView !== 'locked'
+        (canDoctorArchive() && ps.recordView !== 'locked' && eligibleCount > 0
           ? (canSelect
               ? renderBulkModeBar(ps.archived ? 'doctor-active' : 'archived', selCount, 'submit-doc-pat-bulk', 'clear-doc-pat-selection')
               : '<div class="bulk-launch" role="group" aria-label="Thao tác nhiều hồ sơ"><button type="button" class="btn btn--secondary btn--sm" data-doc-pat-mode="1">' +

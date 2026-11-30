@@ -428,7 +428,11 @@ paths:
     post:
       operationId: doctorBulkUpdatePatientRecordStatus
       summary: Bác sĩ lưu trữ / hủy lưu trữ hồ sơ bệnh nhân mình phụ trách
-      description: Chỉ áp dụng cho bệnh nhân có lượt khám bác sĩ đã nhận (đang khám hoặc hoàn thành) và chỉ chuyển active <-> archived. Hồ sơ bị khóa, không thuộc bác sĩ hoặc đã ở trạng thái đích được bỏ qua. Mỗi hồ sơ thay đổi ghi một dòng nhật ký.
+      description: >-
+        Áp dụng cho bệnh nhân có lượt khám bác sĩ đã nhận (đang khám hoặc hoàn thành).
+        Bác sĩ chỉ được hủy lưu trữ hồ sơ do chính mình lưu trữ.
+        Hồ sơ không đủ điều kiện hoặc đã ở trạng thái đích được bỏ qua.
+        Mỗi hồ sơ thay đổi ghi một dòng nhật ký.
       tags: [Patients]
       x-roles:
       - doctor

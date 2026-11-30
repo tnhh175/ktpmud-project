@@ -390,7 +390,7 @@ def list_patients(
 ) -> dict[str, Any]:
     pool = request.app.state.pool
     if recordStatus == "archived" and principal.role != "doctor":
-        # Archived records never reach nurses; only doctors may review/restore their own archived patients.
+        # Nurses cannot list archived records.
         raise ProblemError(
             422,
             "FIELD_VALIDATION_FAILED",
@@ -415,7 +415,7 @@ def list_patients(
     with pool.connection() as conn:
         has_rs = has_record_status_schema(conn)
         if has_rs and recordStatus == "archived":
-            # Doctors can review (and restore) the records they archived among their own patients.
+            # Doctors can list archived records for patients they are assigned to.
             where_clauses.append("p.record_status = 'archived'")
         elif has_rs:
             where_clauses.append("p.record_status <> 'archived'")
