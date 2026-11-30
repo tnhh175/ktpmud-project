@@ -1756,7 +1756,7 @@
     login: { username: '', password: '', showPassword: false, error: '', submitting: false },
 
     // V1 Nurse Intake & Submitted Visits
-    nurseIntake: { q: '', recordStatus: '', items: [], loading: false, error: '' },
+    nurseIntake: { q: '', recordStatus: 'active', items: [], loading: false, error: '' },
     nurseVisits: { status: '', items: [], loading: false, error: '', withdrawingId: null },
 
     // V2 Doctor Queue & My Visits
@@ -1764,7 +1764,7 @@
     myVisits: { status: 'in_progress', items: [], loading: false, error: '' },
 
     // M2 Patients
-    patients: { items: [], q: '', status: '', loading: false, error: '' },
+    patients: { items: [], q: '', status: '', recordView: 'active', loading: false, error: '' },
 
     // M3 Patient Profile
     profile: { patientId: null, patient: null, latestVisitSummary: null, visits: [], recordRequests: [], careAssignments: [], careDoctors: [], careLoading: false, careError: '', loading: false, error: '' },
@@ -1919,7 +1919,7 @@
       summary: { totalAll: 0, activeCount: 0, lockedCount: 0, archivedCount: 0, pendingRequestCount: 0 },
       pagination: { page: 1, pageSize: 20, totalItems: 0, totalPages: 1 },
       q: '',
-      recordStatus: '',
+      recordStatus: 'active',
       loading: false,
       error: '',
       requests: [],
@@ -2912,8 +2912,8 @@
       state.patients.selected = {};
       const res = await api.listPatients({
         q: state.patients.q,
-        latestVisitStatus: state.patients.archived ? undefined : state.patients.status,
-        recordStatus: state.patients.archived ? 'archived' : undefined,
+        latestVisitStatus: state.patients.recordView === 'archived' ? undefined : state.patients.status,
+        recordStatus: state.patients.recordView || 'active',
         pageSize: 50
       });
       if (!isCurrentLiveSearch('patients', opts)) return;
@@ -3973,9 +3973,9 @@
     }
 
     const statusFilterHtml = [
-      { v: '', label: 'Tất cả' },
       { v: 'active', label: 'Đang hoạt động' },
-      { v: 'locked', label: 'Đã khóa' }
+      { v: 'locked', label: 'Đã khóa' },
+      { v: '', label: 'Tất cả' }
     ].map(function (f) {
       const active = (ni.recordStatus || '') === f.v;
       return '<button type="button" class="filter-pill' + (active ? ' is-active' : '') + '" data-nurse-intake-status="' + esc(f.v) + '" aria-pressed="' + (active ? 'true' : 'false') + '">' + esc(f.label) + '</button>';
@@ -4274,10 +4274,17 @@
       { v: 'confirmed', label: 'Hoàn thành' },
       { v: 'none', label: 'Chưa có lượt' }
     ].map(function (f) {
-      return '<button type="button" class="filter-pill' + (!ps.archived && ps.status === f.v ? ' is-active' : '') + '" data-patient-status="' + f.v + '">' + esc(f.label) + '</button>';
-    }).join('') + (canDoctorArchive()
-      ? '<button type="button" class="filter-pill' + (ps.archived ? ' is-active' : '') + '" data-patient-archived="1">Đã lưu trữ</button>'
-      : '');
+      return '<button type="button" class="filter-pill' + (ps.status === f.v ? ' is-active' : '') + '" data-patient-status="' + f.v + '">' + esc(f.label) + '</button>';
+    }).join('');
+    ps.archived = ps.recordView === 'archived';
+    // Phân loại hồ sơ: mặc định "Đang hoạt động"; hồ sơ khóa / lưu trữ gom ở mục riêng.
+    const recordViewBtns = [
+      { v: 'active', label: 'Đang hoạt động' },
+      { v: 'locked', label: 'Đã khóa' }
+    ].concat(canDoctorArchive() ? [{ v: 'archived', label: 'Đã lưu trữ' }] : []).map(function (f) {
+      const on = (ps.recordView || 'active') === f.v;
+      return '<button type="button" class="filter-pill' + (on ? ' is-active' : '') + '" data-patient-record="' + f.v + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(f.label) + '</button>';
+    }).join('');
     const canSelect = canDoctorArchive() && Boolean(ps.selectMode);
     const sel = ps.selected || {};
     const docEligible = function (pt) { return doctorBulkEligible(pt, ps); };
@@ -4293,6 +4300,12 @@
       listHtml = '<div class="skeleton-stack"><div class="skeleton-bar"></div><div class="skeleton-card"></div><div class="skeleton-card"></div></div>';
     } else if (ps.error) {
       listHtml = '<div class="banner banner--error"><div class="banner__main">' + ICONS.alert + '<div><p class="banner__title">Không tải được danh sách</p><p class="banner__desc">' + esc(ps.error) + '</p></div></div><button type="button" class="btn btn--secondary btn--sm" data-action="reload-patients">Thử lại</button></div>';
+    } else if (ps.items.length === 0 && ps.recordView === 'locked' && !(ps.q && ps.q.trim()) && !ps.status) {
+      listHtml =
+        '<div class="empty-state" data-empty-patients="true">' +
+          '<h3 class="empty-state__title">Không có hồ sơ nào đang bị khóa</h3>' +
+          '<p class="empty-state__desc">Hồ sơ do Quản trị viên khóa sẽ hiện ở đây (chỉ xem, không tạo lượt khám mới).</p>' +
+        '</div>';
     } else if (ps.items.length === 0 && ps.archived && !(ps.q && ps.q.trim())) {
       listHtml =
         '<div class="empty-state" data-empty-patients="true">' +
@@ -4300,7 +4313,7 @@
           '<p class="empty-state__desc">Hồ sơ bạn lưu trữ sẽ hiện ở đây để xem lại hoặc hủy lưu trữ.</p>' +
         '</div>';
     } else if (ps.items.length === 0) {
-      const hasFilters = Boolean((ps.q && ps.q.trim()) || ps.status || ps.archived);
+      const hasFilters = Boolean((ps.q && ps.q.trim()) || ps.status || (ps.recordView && ps.recordView !== 'active'));
       listHtml =
         '<div class="empty-state" data-empty-patients="true">' +
           '<h3 class="empty-state__title">' + (hasFilters ? 'Không có bệnh nhân nào khớp điều kiện lọc' : 'Chưa có bệnh nhân nào trong danh sách của bạn') + '</h3>' +
@@ -4352,7 +4365,7 @@
 
       const allOn = selCount > 0 && selCount === eligibleCount;
       listHtml =
-        (canDoctorArchive()
+        (canDoctorArchive() && ps.recordView !== 'locked'
           ? (canSelect
               ? renderBulkModeBar(ps.archived ? 'doctor-active' : 'archived', selCount, 'submit-doc-pat-bulk', 'clear-doc-pat-selection')
               : '<div class="bulk-launch" role="group" aria-label="Thao tác nhiều hồ sơ"><button type="button" class="btn btn--secondary btn--sm" data-doc-pat-mode="1">' +
@@ -4376,8 +4389,9 @@
       '</div>' +
       '<div class="toolbar">' +
         '<div class="search-box"><span class="search-box__icon">' + ICONS.search + '</span><input type="search" class="input" id="patient-search" placeholder="Tìm theo mã BN, họ tên, số CCCD hoặc mã HIS..." value="' + esc(ps.q) + '"></div>' +
-        '<div class="filter-pills" role="group" aria-label="Lọc theo trạng thái lượt khám">' + filterBtns + '</div>' +
+        (ps.archived ? '' : '<div class="filter-pills" role="group" aria-label="Lọc theo trạng thái lượt khám">' + filterBtns + '</div>') +
       '</div>' +
+      '<div class="record-view-bar"><span class="record-view-bar__label">Phân loại hồ sơ</span><div class="filter-pills" role="group" aria-label="Phân loại hồ sơ">' + recordViewBtns + '</div></div>' +
       listHtml;
 
     return renderShell('<span class="breadcrumbs__current">Bệnh nhân của tôi</span>', body);
@@ -10865,10 +10879,10 @@
     let contentHtml = '';
     if (activeTab === 'records') {
       const statusFilters = [
-        { v: '', label: 'Tất cả (' + sum.totalAll + ')' },
         { v: 'active', label: 'Đang hoạt động (' + sum.activeCount + ')' },
         { v: 'locked', label: 'Đã khóa (' + sum.lockedCount + ')' },
-        { v: 'archived', label: 'Đã lưu trữ (' + sum.archivedCount + ')' }
+        { v: 'archived', label: 'Đã lưu trữ (' + sum.archivedCount + ')' },
+        { v: '', label: 'Tất cả (' + sum.totalAll + ')' }
       ].map(function (f) {
         return '<button type="button" class="filter-pill' + (ap.recordStatus === f.v ? ' is-active' : '') + '" data-admin-pat-status="' + f.v + '">' + esc(f.label) + '</button>';
       }).join('');
@@ -14009,10 +14023,12 @@
     }
 
     // Patient status filter
-    if (target.hasAttribute('data-patient-archived')) {
+    const patientRecordView = target.getAttribute('data-patient-record');
+    if (patientRecordView) {
       state.patients.selectMode = false;
-      state.patients.archived = true;
-      state.patients.status = '';
+      state.patients.recordView = patientRecordView;
+      state.patients.archived = patientRecordView === 'archived';
+      if (state.patients.archived) state.patients.status = '';
       await loadPatients();
       return;
     }
@@ -14025,7 +14041,6 @@
     const pStatus = target.getAttribute('data-patient-status');
     if (pStatus !== null) {
       state.patients.selectMode = false;
-      state.patients.archived = false;
       state.patients.status = pStatus;
       await loadPatients();
       return;

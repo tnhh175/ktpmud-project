@@ -6003,3 +6003,7 @@ button {
 .bulk-launch { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
 .bulk-bar--mode { border-left: 3px solid var(--primary); }
 .cell-check input[disabled], .record-card__check input[disabled] { opacity: .35; cursor: not-allowed; }
+
+/* Phân loại hồ sơ (Đang hoạt động / Đã khóa / Đã lưu trữ) on the doctor's patient list. */
+.record-view-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: -4px 0 14px; }
+.record-view-bar__label { font-size: 13px; font-weight: 600; color: var(--ink-secondary, #475569); }
