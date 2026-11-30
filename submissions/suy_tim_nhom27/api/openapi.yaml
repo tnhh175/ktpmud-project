@@ -4315,6 +4315,18 @@ components:
         roles:
           type: array
           items: {type: string, enum: [admin, doctor, nurse]}
+        members:
+          type: object
+          description: Tài khoản thuộc từng vai trò (chịu tác động khi đổi quyền của vai trò đó).
+          additionalProperties:
+            type: array
+            items:
+              type: object
+              required: [username, fullName, isActive]
+              properties:
+                username: {type: string}
+                fullName: {type: string}
+                isActive: {type: boolean}
         permissions:
           type: array
           items:

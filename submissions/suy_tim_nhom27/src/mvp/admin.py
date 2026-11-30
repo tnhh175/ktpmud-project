@@ -103,7 +103,12 @@ def permission_matrix(conn):
                            'Cần nâng cơ sở dữ liệu lên migration 013.')
     rows = conn.execute('SELECT role, permission_code, granted FROM role_permission').fetchall()
     grants = {(row['role'], row['permission_code']): row['granted'] for row in rows}
-    return {'roles': list(ROLES), 'permissions': [
+    # Accounts each role column applies to, so the admin sees who a change affects.
+    members = {role: [] for role in ROLES}
+    for u in conn.execute('SELECT username, full_name, role::text AS role, is_active FROM app_user '
+                          'WHERE role::text = ANY(%s) ORDER BY is_active DESC, full_name', (list(ROLES),)).fetchall():
+        members[u['role']].append({'username': u['username'], 'fullName': u['full_name'], 'isActive': u['is_active']})
+    return {'roles': list(ROLES), 'members': members, 'permissions': [
         {'code': code, 'labelVi': label,
          'grants': {role: grants.get((role, code), False) for role in ROLES},
          'editable': {role: locked_reason(role, code) is None for role in ROLES},

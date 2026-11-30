@@ -2427,6 +2427,14 @@
       (p.busy || !Object.keys(p.changes).length ? ' disabled' : '') + '>Lưu phân quyền</button></div></div>' +
       (p.error ? '<p class="banner banner--error" role="alert">' + esc(p.error) + '</p>' : '') +
       (p.busy && !p.data ? '<p role="status">Đang tải phân quyền…</p>' : '') +
+      (p.data && p.data.members ? '<div class="card perm-members" style="padding:12px 16px;margin:0 0 12px;"><div class="sub-heading" style="margin-bottom:6px;">Tài khoản đang áp dụng bộ quyền này</div>' +
+        columns.map(function (role) {
+          const list = p.data.members[role] || [];
+          return '<p style="margin:4px 0;"><strong>' + esc(formatRoleShort(role)) + ' (' + list.length + '):</strong> ' +
+            (list.length ? list.map(function (m) {
+              return '<span title="' + esc(m.username) + '"' + (m.isActive ? '' : ' class="cell-sub"') + '>' + esc(m.fullName) + (m.isActive ? '' : ' (đã khóa)') + '</span>';
+            }).join(', ') : '<span class="cell-sub">Chưa có tài khoản</span>') + '</p>';
+        }).join('') + '</div>' : '') +
       (p.data ? '<details class="perm-legend-wrap" style="margin:0 0 12px;font-size:13px;"><summary style="cursor:pointer;">Vì sao có ô bị khóa?</summary><ul class="perm-legend" aria-label="Chú giải ô bị khóa" style="margin:6px 0 0;padding-left:18px;">' +
         '<li>Ô xám (khóa) không chỉnh được; rê chuột vào ô để xem lý do.</li>' +
         '<li>Quyền quản trị cốt lõi của Quản trị viên không thể thu hồi.</li>' +
@@ -2434,7 +2442,10 @@
         '<li>Quyền ngoài phạm vi chuyên môn của vai trò không cấp được.</li>' +
         '<li>Thay đổi có hiệu lực ngay ở máy chủ và được ghi vào nhật ký hệ thống.</li></ul></details>' +
         '<div class="card table-wrap table-wrap--always"><table class="data-table"><thead><tr><th scope="col">Quyền</th>' +
-      columns.map(function (role) { return '<th scope="col">' + esc(formatRoleShort(role)) + '</th>'; }).join('') +
+      columns.map(function (role) {
+        const n = ((p.data.members || {})[role] || []).length;
+        return '<th scope="col">' + esc(formatRoleShort(role)) + (p.data.members ? '<div class="cell-sub" style="text-transform:none;font-weight:400;">' + n + ' tài khoản</div>' : '') + '</th>';
+      }).join('') +
       '</tr></thead><tbody>' + rows + '</tbody></table></div>' : ''));
   }
 
