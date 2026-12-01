@@ -506,7 +506,7 @@
   const WF_ERROR_MESSAGES = {
     FORM_VERSION_NOT_WORKFLOW_CAPABLE: function (ctx) {
       const ver = ctx && ctx.formVersionLabel ? String(ctx.formVersionLabel).trim() : '';
-      return 'Lượt khám này dùng biểu mẫu cũ' + (ver ? ' (' + ver + ')' : '') + ' nên không chạy được Luồng 4 Module AI. Luồng 4 Module chỉ hỗ trợ biểu mẫu v1.2 và v2.0.';
+      return 'Lượt khám này dùng biểu mẫu cũ' + (ver ? ' (' + ver + ')' : '') + ' nên không chạy được Luồng 4 Module AI. Luồng 4 Module chỉ hỗ trợ biểu mẫu v1.2 và v2.x.';
     },
     VISIT_NOT_FOUND: NOT_FOUND_OR_NO_ACCESS_MSG,
     VISIT_ALREADY_CONFIRMED: 'Lượt khám đã được xác nhận nên không thể thay đổi hay chạy thêm Luồng 4 Module AI. Hãy tạo bản sửa mới nếu cần cập nhật.',
@@ -1130,6 +1130,10 @@
   }
 
   const NURSE_SECTION_CODES = ['hanh_chinh', 'sinh_ton'];
+
+  function isV2FormLabel(label) {
+    return /^v2[.][0-9]+$/.test(label);
+  }
 
   function isFormV2(formVersion, sections) {
     if (formVersion) {
@@ -7414,7 +7418,7 @@
           (!isNurse
             ? (enc.isV12
                 ? '<button type="button" class="btn btn--navy btn--sm" data-nav="#/visits/' + esc(v.id) + '/workflow">Luồng 4 Module AI ' + ICONS.arrowRight + '</button>'
-                : '<span class="badge badge--neutral" title="Biểu mẫu cũ — chỉ hỗ trợ luồng AI ở v1.2 / v2.0">Biểu mẫu cũ — chỉ hỗ trợ luồng AI ở v1.2 / v2.0</span>')
+                : '<span class="badge badge--neutral" title="Biểu mẫu cũ — chỉ hỗ trợ luồng AI ở v1.2 / v2.x">Biểu mẫu cũ — chỉ hỗ trợ luồng AI ở v1.2 / v2.x</span>')
             : '') +
           '<button type="button" class="btn btn--secondary btn--sm" data-nav="' + (isNurse ? '#/nurse/visits' : ('#/patients/' + esc(v.patientId))) + '">' + ICONS.arrowLeft + (isNurse ? ' Lượt đã gửi' : ' Về hồ sơ') + '</button>' +
         '</div>' +
@@ -9024,7 +9028,7 @@
       skeleton.canh_bao = clone(latest.output.canh_bao);
       wfSyncM4DraftFromOutput(wf, latest.output, true);
     }
-    if (wf.visit?.formVersionLabel === 'v2.0') {
+    if (isV2FormLabel(wf.visit?.formVersionLabel)) {
       if (mod === 'm1') {
         skeleton.kieu_hinh_ef = WF_M1_PENDING_EF;
         skeleton.stageProvisional = true;
@@ -9952,7 +9956,7 @@
         // BUG-12b (D5): Confirmation button strictly follows API availableActions ('confirm_m4'), never independently hidden
         (canConfirm ? (
           '<div class="wf-m4-save-row">' +
-            (wf.visit?.formVersionLabel === 'v2.0' ? demoButton('workflow-alerts') : '') +
+            (isV2FormLabel(wf.visit?.formVersionLabel) ? demoButton('workflow-alerts') : '') +
             '<button type="button" class="btn btn--secondary' + (wf.m4Saving ? ' is-loading' : '') + '" data-wf-save-m4-confirmations="1"' + (wf.m4Saving ? ' disabled' : '') + '>' + (wf.m4Saving ? 'Đang lưu xác nhận...' : 'Lưu xác nhận cảnh báo M4') + '</button>' +
           '</div>'
         ) : '') +
@@ -9967,7 +9971,7 @@
     if (!draft) return '';
     const meta = WF_MODULE_META[mod];
     const isM4 = mod === 'm4';
-    const isV2 = wf.visit?.formVersionLabel === 'v2.0';
+    const isV2 = isV2FormLabel(wf.visit?.formVersionLabel);
     let fieldsHtml = '';
     if (mod === 'm1') {
       fieldsHtml =

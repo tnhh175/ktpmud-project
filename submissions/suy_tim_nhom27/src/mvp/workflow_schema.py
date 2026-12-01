@@ -18,7 +18,7 @@ if _v2_path.exists():
         if _key not in SCHEMA['$defs']['fields']['properties']:
             SCHEMA['$defs']['fields']['properties'][_key]=_contract
             SCHEMA['$defs']['fieldReadFields']['properties'][_key]={'$ref':'#/$defs/fieldReadObservation'}
-    SCHEMA['$defs']['inputSnapshot']['properties']['formVersionLabel']={'enum':['v1.2','v2.0']}
+    SCHEMA['$defs']['inputSnapshot']['properties']['formVersionLabel'] = _v2['inputSnapshot']['properties']['formVersionLabel']
     SCHEMA['$defs']['inputSnapshot']['properties']['mappingVersion']={'enum':['hf-map/1.1-test','hf-map/2.0']}
     _class=SCHEMA['$defs']['compactMedication']['properties']['class']
     # class is nullable in the compact contract.

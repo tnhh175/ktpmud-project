@@ -112,7 +112,9 @@ def build():
         if row['validationRule'].get('requiresMeasuredAt'):
             answered['properties']['measuredAt']={'type':'string','format':'date-time'};answered['required']+=['unit','measuredAt']
         props[code]={'oneOf':[answered,{'type':'object','properties':{'value_state':{'const':'unknown'},'value':{'type':'null'},'reason':{'type':'string','minLength':1}},'required':['value_state','value'],'additionalProperties':False}]}
-    base['$defs']['inputSnapshot']['properties']['formVersionLabel']={'enum':['v1.2','v2.0']}
+    base['$defs']['inputSnapshot']['properties']['formVersionLabel'] = {
+        'type': 'string', 'anyOf': [{'const': 'v1.2'}, {'pattern': r'^v2[.][0-9]+$'}],
+    }
     base['$defs']['inputSnapshot']['properties']['mappingVersion']={'enum':['hf-map/1.1-test','hf-map/2.0']}
     # Runtime uses these definitions for v2; exported workflowFields retain explicit states.
     base['properties']['workflowFields']={'$ref':'#/$defs/fields'}

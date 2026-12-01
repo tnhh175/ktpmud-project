@@ -7458,9 +7458,14 @@
           "format": "uuid"
         },
         "formVersionLabel": {
-          "enum": [
-            "v1.2",
-            "v2.0"
+          "type": "string",
+          "anyOf": [
+            {
+              "const": "v1.2"
+            },
+            {
+              "pattern": "^v2[.][0-9]+$"
+            }
           ]
         },
         "visitRevisionNo": {

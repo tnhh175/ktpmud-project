@@ -8,6 +8,7 @@ import math
 import os
 from pathlib import Path
 from uuid import uuid4
+from .form_versions import is_v2_form
 from .hf_registry import REGISTRY, MODULES
 from .models import ProblemError
 
@@ -213,8 +214,8 @@ def project_v20(snapshot, *, secret, key_version, module=None):
     from .workflow_mock import load_rules
     from .workflow_schema import SCHEMA, matches
     source=snapshot.get('hfSource') or {}
-    if source.get('form',{}).get('formVersion',{}).get('versionLabel')!='v2.0':
-        raise ValueError('2.0 requires a frozen v2.0 source')
+    if not is_v2_form(source.get('form',{}).get('formVersion',{}).get('versionLabel')):
+        raise ValueError('2.0 requires a frozen v2 source')
     result=project(snapshot,secret=secret,key_version=key_version,module=module)
     fields=source.get('workflowFields') or {}
     safe={k:v for k,v in fields.items() if k in SCHEMA['$defs']['fields']['properties']}
@@ -250,7 +251,7 @@ def export_hf_input(visit_id,request,principal,module,diagnostic,version='1.0'):
             else:
                 try:
                     frozen_label=(rev['snapshot_data'].get('hfSource') or {}).get('form',{}).get('formVersion',{}).get('versionLabel')
-                    if frozen_label=='v2.0':version='2.0'
+                    if is_v2_form(frozen_label):version='2.0'
                     projector=project_v20 if version=='2.0' else project_v11 if version=='1.1' else project
                     payload=projector(rev['snapshot_data'],secret=secret,key_version=key_version,module=module)
                     from .hf_schema import validate_export

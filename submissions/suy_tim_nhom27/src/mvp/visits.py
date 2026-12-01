@@ -14,6 +14,7 @@ from .audit import record_audit_log
 from .care import require_visit_access, audit_access, has_record_status_schema, nurse_field_codes
 from .auth import Principal, get_client_ip, get_request_id, require_role
 from .db import num_to_json, parse_if_match, to_date_iso, to_iso
+from .form_versions import is_v2_form, supports_workflow
 from .models import (
     AiInputPayload,
     ProblemError,
@@ -80,7 +81,11 @@ def _queue_vitals(conn, visit_id):
     result = dict(sbp=number('huyet_ap_tam_thu'),dbp=number('huyet_ap_tam_truong'),hr=number('mach'),
                   rr=number('nhip_tho'),spo2=number('spo2'),weightKg=number('can_nang_kg'),heightCm=number('chieu_cao_cm'),bmi=None)
     if bp:
-        v2 = conn.execute("SELECT fv.version_label='v2.0' AS v2 FROM visit v JOIN form_version fv ON fv.id=v.form_version_id WHERE v.id=%s", (str(visit_id),)).fetchone()['v2']
+        label = conn.execute(
+            "SELECT fv.version_label FROM visit v JOIN form_version fv ON fv.id=v.form_version_id WHERE v.id=%s",
+            (str(visit_id),),
+        ).fetchone()['version_label']
+        v2 = is_v2_form(label)
         for key, code, column in [('sbp','huyet_ap_tam_thu','systolic'),('dbp','huyet_ap_tam_truong','diastolic'),('hr','mach','heart_rate')]:
             if not v2 or code not in by_code:
                 result[key] = bp[column] if key != 'hr' else result[key] or bp[column]
@@ -702,7 +707,7 @@ def _validate_and_normalize_draft(
 ]:
     errors: list[dict[str, Any]] = []
 
-    _, _, all_defs = load_form_version_bundle(conn, form_version_id)
+    form, _, all_defs = load_form_version_bundle(conn, form_version_id)
     def_by_id = {d["id"]: d for d in all_defs}
     def_by_code = {d["code"]: d for d in all_defs}
 
@@ -712,7 +717,7 @@ def _validate_and_normalize_draft(
     ).fetchall()
     registered_def_ids = {str(r["field_definition_id"]) for r in ff_rows}
     registered_def_ids.update(d['id'] for d in all_defs if d['code'] in ('diagnoses','medications','allergies'))
-    version_label = conn.execute('SELECT version_label FROM form_version WHERE id=%s',(str(form_version_id),)).fetchone()['version_label']
+    is_v2 = is_v2_form(form['versionLabel'])
 
     normalized_values: list[dict[str, Any]] = []
     seen_field_ids: set[str] = set()
@@ -768,11 +773,11 @@ def _validate_and_normalize_draft(
             )
             continue
 
-        if version_label == 'v2.0' and (fd.get('isCalculated') or fd['storageLevel'] in ('computed','patient','visit')):
+        if is_v2 and (fd.get('isCalculated') or fd['storageLevel'] in ('computed','patient','visit')):
             errors.append({'fieldCode':fd['code'],'message':'Trường tự tính hoặc lấy từ hồ sơ không nhận giá trị nhập.'})
             continue
 
-        if v.answer is not None and version_label=='v2.0':
+        if v.answer is not None and is_v2:
             from .his_v2.runtime import normalize_source_answer
             obj = normalize_source_answer(fd['code'], v.answer)
             value = obj.get('value')
@@ -811,7 +816,7 @@ def _validate_and_normalize_draft(
                 try: _parse_iso_datetime(obj['measuredAt'])
                 except (ValueError,TypeError): invalid=True
             if invalid:
-                message='Đầu vào v2.0 không khớp kiểu, miền hoặc quyền ghi của trường.'
+                message='Đầu vào v2.x không khớp kiểu, miền hoặc quyền ghi của trường.'
                 lo,hi=fd.get('minValue'),fd.get('maxValue')
                 if state=='answered' and dtype in ('number','integer') and type(value) in (int,float) and ((lo is not None and value<lo) or (hi is not None and value>hi)):
                     unit=f" {fd['canonicalUnit']}" if fd.get('canonicalUnit') else ''
@@ -2421,7 +2426,7 @@ def confirm_visit(
         ).fetchone()
         if (
             fv_row_chk
-            and fv_row_chk["version_label"] in ("v1.2", "v2.0")
+            and supports_workflow(fv_row_chk["version_label"])
             and conn.execute("SELECT to_regclass('ai_workflow') AS relation").fetchone()["relation"]
         ):
             wf_row = conn.execute(

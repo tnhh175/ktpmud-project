@@ -19,6 +19,7 @@ from .auth import (
     user_row_to_schema_dict,
 )
 from .db import compute_pagination, parse_if_match, to_date_iso, to_iso
+from .form_versions import V2_FORM_LABEL_PATTERN, is_v2_form
 from .models import (
     AdminPatientItem,
     AdminPatientListResponse,
@@ -726,6 +727,8 @@ def create_form_version_draft(
                 "Biểu mẫu logic không tồn tại.",
             )
 
+        # Serialize the draft check and version allocation within this template.
+        conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (f"form-draft:{formId}",))
         existing_draft = conn.execute(
             "SELECT id, row_version FROM form_version WHERE form_template_id = %s AND status = 'draft' LIMIT 1",
             (str(formId),),
@@ -770,7 +773,19 @@ def create_form_version_draft(
             (str(formId),),
         ).fetchone()
         next_no = int(max_no_row["max_no"]) + 1
-        version_label = f"v1.{next_no - 1}"
+        base_mapping = base_ver["definition_overrides"].get("_workflow", {}).get("mappingVersion")
+        if is_v2_form(base_ver["version_label"]) or base_mapping == "hf-map/2.0":
+            next_minor = conn.execute(
+                """
+                SELECT COALESCE(MAX(substring(version_label FROM 4)::int), 0) + 1 AS minor
+                FROM form_version
+                WHERE form_template_id = %s AND version_label ~ %s
+                """,
+                (str(formId), V2_FORM_LABEL_PATTERN),
+            ).fetchone()["minor"]
+            version_label = f"v2.{next_minor}"
+        else:
+            version_label = f"v1.{next_no - 1}"
         change_note = body.changeNote or f"Bản nháp tạo từ {base_ver['version_label']}"
 
         new_ver = conn.execute(

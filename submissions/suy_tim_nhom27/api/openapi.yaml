@@ -2147,7 +2147,7 @@ paths:
       x-roles:
       - doctor
       description: 'Vai trò: doctor. Lượt in_progress/confirmed chỉ assignedDoctorId truy cập; người khác
-        403 VISIT_LOCKED_BY_OTHER_DOCTOR.  Frozen form v2.0 sources automatically export hf-ai-input/2.0
+        403 VISIT_LOCKED_BY_OTHER_DOCTOR.  Frozen form v2.x sources automatically export hf-ai-input/2.0
         with hf-map/2.0 and required workflowFields.'
   /visits/{visitId}/ai-input/hf/1.1:
     get:
@@ -2228,7 +2228,7 @@ paths:
       x-roles:
       - doctor
       description: 'Vai trò: doctor. Lượt in_progress/confirmed chỉ assignedDoctorId truy cập; người khác
-        403 VISIT_LOCKED_BY_OTHER_DOCTOR.  Frozen form v2.0 sources automatically export hf-ai-input/2.0
+        403 VISIT_LOCKED_BY_OTHER_DOCTOR.  Frozen form v2.x sources automatically export hf-ai-input/2.0
         with hf-map/2.0 and required workflowFields.'
   /visits/{visitId}/workflow:
     get:

@@ -14,6 +14,7 @@ from .audit import record_audit_log
 from .auth import Principal, get_current_principal, get_client_ip, get_request_id
 from .care import require_visit_access
 from .db import parse_if_match, to_iso
+from .form_versions import is_v2_form, supports_workflow
 from .hf_ai import digest
 from .his_v2.rules import M2_DIAGNOSIS_FIELDS, PENDING_EF
 from .permissions import is_granted, require_grant
@@ -261,8 +262,8 @@ def access(conn, visit_id, principal, *, write=False):
     version=conn.execute('SELECT version_label FROM form_version WHERE id=%s',(row['form_version_id'],)).fetchone()
     if principal.role == 'pharmacist' and version['version_label'] != 'v1.2':
         raise problem('WORKFLOW_FORBIDDEN',403)
-    if version['version_label'] not in ('v1.2','v2.0'):
-        raise problem('FORM_VERSION_NOT_WORKFLOW_CAPABLE', detail=f"Lượt khám dùng phiên bản biểu mẫu {version['version_label']} chưa hỗ trợ Luồng 4 Module AI (chỉ hỗ trợ v1.2 và v2.0).")
+    if not supports_workflow(version['version_label']):
+        raise problem('FORM_VERSION_NOT_WORKFLOW_CAPABLE', detail=f"Lượt khám dùng phiên bản biểu mẫu {version['version_label']} chưa hỗ trợ Luồng 4 Module AI (chỉ hỗ trợ v1.2 và v2.x).")
     return row
 
 
@@ -344,7 +345,7 @@ def source_fields(conn, visit):
         if fields.get(code,{}).get('value_state')=='answered':canonical.pop(code,None)
     fields.update(canonical)
     label=conn.execute('SELECT version_label FROM form_version WHERE id=%s',(visit['form_version_id'],)).fetchone()['version_label']
-    if label=='v2.0':
+    if is_v2_form(label):
         from .his_v2.runtime import project_fields
         fields=project_fields(fields,detail,patient,visit,option_map)
     return {k:_normalize_field_answer(k,v) for k,v in fields.items()}
@@ -353,7 +354,7 @@ def source_fields(conn, visit):
 def rules_for_visit(conn,visit):
     rules=mock.load_rules()
     label=conn.execute('SELECT version_label FROM form_version WHERE id=%s',(visit['form_version_id'],)).fetchone()['version_label']
-    if label=='v2.0':
+    if is_v2_form(label):
         from .his_v2.rules import profile
         rules=profile(rules)
     return rules
@@ -666,7 +667,7 @@ def make_snapshot(conn, visit, workflow, module, rules):
     # Snapshot is a private allowlisted workflow projection, separate from the legacy AI export.
     label=conn.execute('SELECT version_label FROM form_version WHERE id=%s',(visit['form_version_id'],)).fetchone()['version_label']
     snap=dict(formVersionId=str(visit['form_version_id']),formVersionLabel=label,visitRevisionNo=visit['current_revision_no'],
-              mappingVersion='hf-map/2.0' if label=='v2.0' else 'hf-map/1.1-test',fields=fields,upstreamDecisionIds=ids,selectedPrescription=prescription,
+              mappingVersion='hf-map/2.0' if is_v2_form(label) else 'hf-map/1.1-test',fields=fields,upstreamDecisionIds=ids,selectedPrescription=prescription,
               observations=[_normalize_observation(o) for o in workflow['observations'] if o.get('fieldCode') in observation_codes],
               lists={k:_normalize_field_answer(k,fields.get(k,{'value_state':'unknown','value':None})) for k in LISTS})
     try:
@@ -1016,7 +1017,7 @@ def post_decision(visitId:UUID,module:str,body:WorkflowDecisionRequest,request:R
             output=merged_confirmations(conn,run)
         else:
             output=deepcopy(body.output)
-            if run['input_snapshot'].get('formVersionLabel') == 'v2.0':
+            if is_v2_form(run['input_snapshot'].get('formVersionLabel')):
                 if module == 'm1':
                     if output.get('kieu_hinh_ef') != PENDING_EF:
                         raise problem('M1_EF_PENDING', 422,
@@ -1100,7 +1101,7 @@ def on_visit_saved(conn, visit_id, request=None, principal=None):
     if not workflow:
         visit=conn.execute('SELECT * FROM visit WHERE id=%s',(visit_id,)).fetchone()
         label=conn.execute('SELECT version_label FROM form_version WHERE id=%s',(visit['form_version_id'],)).fetchone()
-        if label['version_label'] in ('v1.2','v2.0') and visit['status'] in ('draft','intake','waiting','in_progress'):load(conn,visit,write=True,request=request,principal=principal)
+        if supports_workflow(label['version_label']) and visit['status'] in ('draft','intake','waiting','in_progress'):load(conn,visit,write=True,request=request,principal=principal)
         return
     visit=conn.execute('SELECT * FROM visit WHERE id=%s',(visit_id,)).fetchone()
     synchronize_source(conn,visit,workflow,request,principal)
@@ -1174,11 +1175,11 @@ def field_metadata(conn, visit):
 
 
 def attach_visit_workflow(conn, visit_id, detail, request=None, principal=None):
-    if detail['visit']['formVersionLabel'] not in ('v1.2','v2.0') or not conn.execute("SELECT to_regclass('ai_workflow') AS relation").fetchone()['relation']:
+    if not supports_workflow(detail['visit']['formVersionLabel']) or not conn.execute("SELECT to_regclass('ai_workflow') AS relation").fetchone()['relation']:
         return
     visit=conn.execute('SELECT * FROM visit WHERE id=%s',(visit_id,)).fetchone()
     workflow=load(conn,visit,request=request,principal=principal)
-    if detail['visit']['formVersionLabel']=='v2.0':
+    if is_v2_form(detail['visit']['formVersionLabel']):
         from .his_v2.catalog import FIELDS
         auto={f['code'] for f in FIELDS if f['entryRole']=='auto'}
         if principal is not None and principal.role=='nurse':auto &= {'luot_tuoi','bmi','giam_ha_tu_the'}
