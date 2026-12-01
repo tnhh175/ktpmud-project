@@ -13,7 +13,7 @@ from .care import ACCESS_EXISTS_SQL, has_record_status_schema, require_patient_a
 from .auth import Principal, get_client_ip, get_request_id, require_role
 from .permissions import is_granted
 from .db import compute_pagination, num_to_json, parse_if_match, to_date_iso, to_iso
-from .form_versions import is_v2_form
+from .form_versions import form_contract
 from .models import (
     CreatePatientRecordRequest,
     CreatePatientRequest,
@@ -52,7 +52,7 @@ def patient_has_visits(conn, patient_id):
 
 
 def latest_visit_summary(conn, patient_id, principal):
-    ref = conn.execute("""SELECT v.*,fv.version_label AS form_version_label FROM visit v
+    ref = conn.execute("""SELECT v.*,fv.version_label AS form_version_label,fv.definition_overrides FROM visit v
       JOIN form_version fv ON fv.id=v.form_version_id WHERE v.patient_id=%s
       AND (v.status='confirmed' OR (v.status='in_progress' AND v.assigned_doctor_id=%s))
       ORDER BY (v.status='confirmed') DESC,v.visit_date DESC,v.created_at DESC,v.id LIMIT 1""",
@@ -64,7 +64,7 @@ def latest_visit_summary(conn, patient_id, principal):
       LEFT JOIN field_option fo ON fo.id=vv.field_option_id WHERE vv.visit_id=%s""",(ref['id'],)).fetchall()
     by_code = {r['code']:r for r in values}
     projected = {}
-    if is_v2_form(ref['form_version_label']):
+    if form_contract(ref['form_version_label'], ref['definition_overrides']) == 'v2':
         from .workflow import source_fields
         projected = source_fields(conn, ref)
     def answer(code):

@@ -14,7 +14,7 @@ from .audit import record_audit_log
 from .care import require_visit_access, audit_access, has_record_status_schema, nurse_field_codes
 from .auth import Principal, get_client_ip, get_request_id, require_role
 from .db import num_to_json, parse_if_match, to_date_iso, to_iso
-from .form_versions import is_v2_form, supports_workflow
+from .form_versions import form_row_contract, read_form_contract
 from .models import (
     AiInputPayload,
     ProblemError,
@@ -81,11 +81,11 @@ def _queue_vitals(conn, visit_id):
     result = dict(sbp=number('huyet_ap_tam_thu'),dbp=number('huyet_ap_tam_truong'),hr=number('mach'),
                   rr=number('nhip_tho'),spo2=number('spo2'),weightKg=number('can_nang_kg'),heightCm=number('chieu_cao_cm'),bmi=None)
     if bp:
-        label = conn.execute(
-            "SELECT fv.version_label FROM visit v JOIN form_version fv ON fv.id=v.form_version_id WHERE v.id=%s",
+        version = conn.execute(
+            "SELECT fv.version_label, fv.definition_overrides FROM visit v JOIN form_version fv ON fv.id=v.form_version_id WHERE v.id=%s",
             (str(visit_id),),
-        ).fetchone()['version_label']
-        v2 = is_v2_form(label)
+        ).fetchone()
+        v2 = form_row_contract(version) == "v2"
         for key, code, column in [('sbp','huyet_ap_tam_thu','systolic'),('dbp','huyet_ap_tam_truong','diastolic'),('hr','mach','heart_rate')]:
             if not v2 or code not in by_code:
                 result[key] = bp[column] if key != 'hr' else result[key] or bp[column]
@@ -294,6 +294,7 @@ def form_version_row_to_dict(row: dict[str, Any]) -> dict[str, Any]:
         "formTemplateId": str(row["form_template_id"]),
         "versionNo": int(row["version_no"]),
         "versionLabel": row["version_label"],
+        "formContract": form_row_contract(row),
         "status": row["status"],
         "basedOnVersionId": str(row["based_on_version_id"]) if row.get("based_on_version_id") else None,
         "changeNote": row.get("change_note"),
@@ -476,7 +477,7 @@ def load_form_version_bundle(
         for s in sec_rows
     ]
 
-    if fv_row['version_label']=='v1.2':
+    if form_row_contract(fv_row) == 'v1.2':
         for fd in conn.execute("SELECT id,code,section_code FROM field_definition WHERE code IN ('diagnoses','medications','allergies') ORDER BY code").fetchall():
             fid=str(fd['id'])
             if fid in seen_def_ids:continue
@@ -717,7 +718,7 @@ def _validate_and_normalize_draft(
     ).fetchall()
     registered_def_ids = {str(r["field_definition_id"]) for r in ff_rows}
     registered_def_ids.update(d['id'] for d in all_defs if d['code'] in ('diagnoses','medications','allergies'))
-    is_v2 = is_v2_form(form['versionLabel'])
+    is_v2 = form['formContract'] == 'v2'
 
     normalized_values: list[dict[str, Any]] = []
     seen_field_ids: set[str] = set()
@@ -835,8 +836,7 @@ def _validate_and_normalize_draft(
         if v.answer is not None:
             from .workflow import validate_fields, allowed_fields, canonical_code, SCHEMA
             visit = conn.execute('SELECT * FROM visit WHERE id=%s', (str(visit_id),)).fetchone()
-            label = conn.execute('SELECT version_label FROM form_version WHERE id=%s', (str(form_version_id),)).fetchone()
-            if label['version_label'] != 'v1.2' or fd['dataType'] == 'text':
+            if form['formContract'] != 'v1.2' or fd['dataType'] == 'text':
                 errors.append({'fieldCode': fd['code'], 'message': 'answer chỉ dùng cho đầu vào có cấu trúc của v1.2.', 'rejectedValue': None})
                 continue
             if fd['id'] in seen_field_ids:
@@ -2420,13 +2420,8 @@ def confirm_visit(
         # UI-09: Cho phép kết thúc lượt khám khi chưa chốt đủ 4 Module AI (0, một phần, hoặc đủ 4),
         # nhưng vẫn bắt buộc xử lý các điều kiện an toàn: kết quả đã lỗi thời (stale) và cảnh báo
         # an toàn thuốc mức Nghiêm trọng chưa được bác sĩ xác nhận ở Module 4.
-        fv_row_chk = conn.execute(
-            "SELECT version_label FROM form_version WHERE id = %s",
-            (str(v_row["form_version_id"]),),
-        ).fetchone()
         if (
-            fv_row_chk
-            and supports_workflow(fv_row_chk["version_label"])
+            read_form_contract(conn, v_row["form_version_id"]) != "legacy"
             and conn.execute("SELECT to_regclass('ai_workflow') AS relation").fetchone()["relation"]
         ):
             wf_row = conn.execute(

@@ -14,7 +14,7 @@ from uuid import uuid4
 from openpyxl import load_workbook
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
-from ..form_versions import V2_FORM_LABEL_PATTERN
+from ..form_versions import form_row_contract
 from .calculations import answer,derive,number
 from .medications import split_medications
 
@@ -108,10 +108,10 @@ def persist_row(conn,row,nurse_id):
     """Runs within the caller's transaction; replay never changes an existing visit."""
     nurse=conn.execute("SELECT role::text AS role FROM app_user WHERE id=%s AND is_active",(nurse_id,)).fetchone()
     if not nurse or nurse['role']!='nurse':raise ValueError('HIS_NURSE_REQUIRED')
-    version = conn.execute(
-        "SELECT id FROM form_version WHERE version_label ~ %s AND status='published'",
-        (V2_FORM_LABEL_PATTERN,),
-    ).fetchone()
+    versions = conn.execute(
+        "SELECT id, version_label, definition_overrides FROM form_version WHERE status='published'"
+    ).fetchall()
+    version = next((row for row in versions if form_row_contract(row) == 'v2'), None)
     if not version:raise ValueError('HIS_FORM_V2_REQUIRED')
     conn.execute("SELECT pg_advisory_xact_lock(hashtext('hf-his-import-v2'))")
     existing=conn.execute('SELECT id,patient_id FROM visit WHERE external_visit_code=%s',(row['externalVisitCode'],)).fetchone()

@@ -1597,6 +1597,11 @@
     };
   }
 
+  function staticFormContract(fv) {
+    return fv.definitionOverrides?._formContract ||
+      (fv.versionLabel === 'v1.2' ? 'v1.2' : /^v2\.\d+$/.test(fv.versionLabel) ? 'v2' : 'legacy');
+  }
+
   function formatVersionSummary(db, fv) {
     const count = db.visits.filter(function (v) { return v.formVersionId === fv.id; }).length;
     return {
@@ -1604,6 +1609,7 @@
       formTemplateId: fv.formTemplateId,
       versionNo: fv.versionNo,
       versionLabel: fv.versionLabel,
+      formContract: staticFormContract(fv),
       status: fv.status,
       basedOnVersionId: fv.basedOnVersionId || null,
       changeNote: fv.changeNote || null,
@@ -2589,11 +2595,27 @@
         throw new StaticApiError(409, 'DRAFT_ALREADY_EXISTS', 'Đã có bản nháp biểu mẫu', 'Biểu mẫu này đang có sẵn một bản nháp chưa phát hành. Vui lòng chỉnh sửa hoặc phát hành bản nháp hiện có.');
       }
       const base = db.formVersions.find(function (fv) { return fv.id === payload.basedOnVersionId; });
-      if (!base) {
+      if (!base || base.formTemplateId !== formId) {
         throw new StaticApiError(404, 'RESOURCE_NOT_FOUND', 'Không tìm thấy phiên bản gốc', 'Phiên bản biểu mẫu gốc không tồn tại.');
       }
-      const maxNo = db.formVersions.reduce(function (acc, fv) { return Math.max(acc, fv.versionNo); }, 0);
+      const versions = db.formVersions.filter(function (fv) { return fv.formTemplateId === formId; });
+      const maxNo = versions.reduce(function (acc, fv) { return Math.max(acc, fv.versionNo); }, 0);
       const nextNo = maxNo + 1;
+      const usedLabels = new Set(versions.map(function (fv) { return fv.versionLabel; }));
+      let versionLabel = payload.versionLabel;
+      if (versionLabel == null) {
+        const baseParts = /^v?(\d+)\.(\d+)$/i.exec(base.versionLabel);
+        const major = baseParts ? Number(baseParts[1]) : 1;
+        let minor = baseParts ? Number(baseParts[2]) + 1 : nextNo - 1;
+        while (usedLabels.has('v' + major + '.' + minor)) minor += 1;
+        versionLabel = 'v' + major + '.' + minor;
+      }
+      if (typeof versionLabel !== 'string' || !/^v[1-9][0-9]{0,8}\.(0|[1-9][0-9]{0,8})$/.test(versionLabel)) {
+        throw new StaticApiError(422, 'FIELD_VALIDATION_FAILED', 'Số phiên bản chưa hợp lệ', 'Hãy nhập số phiên bản chính và phụ trong khoảng cho phép.');
+      }
+      if (usedLabels.has(versionLabel)) {
+        throw new StaticApiError(409, 'FORM_VERSION_LABEL_EXISTS', 'Số phiên bản đã được dùng', 'Phiên bản ' + versionLabel + ' đã tồn tại. Hãy chọn số khác.');
+      }
       const newVerId = makeUuid();
       const newSections = (base.sections || []).map(function (sec) {
         const newSecId = makeUuid();
@@ -2625,7 +2647,7 @@
         id: newVerId,
         formTemplateId: formId,
         versionNo: nextNo,
-        versionLabel: 'v1.' + (nextNo - 1),
+        versionLabel: versionLabel,
         status: 'draft',
         basedOnVersionId: base.id,
         changeNote: (payload && payload.changeNote) || ('Bản nháp tạo từ ' + base.versionLabel),
@@ -2634,7 +2656,7 @@
         publishedAt: null,
         publishedBy: null,
         rowVersion: 1,
-        definitionOverrides: clone(base.definitionOverrides || {}),
+        definitionOverrides: { ...clone(base.definitionOverrides || {}), _formContract: staticFormContract(base) },
         sections: newSections
       };
       db.formVersions.unshift(draft);

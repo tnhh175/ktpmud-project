@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from .audit import record_audit_log
 from .auth import Principal, get_client_ip, get_request_id, require_role
 from .db import compute_pagination, to_iso
-from .form_versions import is_v2_form
+from .form_versions import form_row_contract
 from .models import ProblemError, PaginationMeta
 
 router = APIRouter(prefix='/api/v1', tags=['Care assignments'])
@@ -33,13 +33,13 @@ NURSE_LEGACY_FIELD_CODES = frozenset({
 
 
 def nurse_field_codes(conn, form_version_id):
-    rows = conn.execute("""SELECT fd.code,fs.section_code::text AS section_code,fv.version_label
+    rows = conn.execute("""SELECT fd.code,fs.section_code::text AS section_code,fv.version_label,fv.definition_overrides
       FROM form_field ff JOIN field_definition fd ON fd.id=ff.field_definition_id
       JOIN form_section fs ON fs.id=ff.form_section_id
       JOIN form_version fv ON fv.id=ff.form_version_id WHERE ff.form_version_id=%s""",
       (str(form_version_id),)).fetchall()
     return {r['code'] for r in rows if
-      (r['section_code'] in ('hanh_chinh','sinh_ton') if is_v2_form(r['version_label'])
+      (r['section_code'] in ('hanh_chinh','sinh_ton') if form_row_contract(r) == 'v2'
        else r['code'] in NURSE_LEGACY_FIELD_CODES)}
 
 

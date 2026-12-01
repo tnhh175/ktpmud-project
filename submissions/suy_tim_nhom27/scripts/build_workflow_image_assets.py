@@ -14,7 +14,8 @@ FILES=('api/hf-map-1.0.json','api/hf-map-1.1.json','api/schemas/hf-ai-input-1.1.
         'api/hf-map-2.0.json','api/schemas/hf-ai-input-2.0.schema.json',
         'database/migrations/009_v2_roles_queue.sql','database/migrations/010_form_v2.sql',
         'database/migrations/013_role_permissions_and_workflow.sql',
-        'database/migrations/014_form_v2_revisions.sql')
+        'database/migrations/014_form_v2_revisions.sql',
+        'database/migrations/015_form_version_labels.sql')
 
 
 def build():

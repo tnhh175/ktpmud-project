@@ -6,7 +6,7 @@ import json
 import os
 from pathlib import Path
 
-from .form_versions import is_v2_form
+from .form_versions import form_contract
 from .workflow_schema import ROOT, validate
 from .his_v2.rules import diagnosis, effective_diagnosis, profile, run_v2
 
@@ -111,10 +111,18 @@ def recent_v2_evidence(observations, visit_time):
     return result
 
 
+def is_v2_snapshot(snapshot):
+    mapping = snapshot.get('mappingVersion')
+    if mapping is not None:
+        return mapping == 'hf-map/2.0'
+    # Earlier mock fixtures have a form label but no mapping.
+    return form_contract(snapshot.get('formVersionLabel')) == 'v2'
+
+
 def run_module(module, snapshot, *, rules=None):
     rules = rules or load_rules()
     module = module.upper()
-    if is_v2_form(snapshot.get('formVersionLabel')) and rules['rulesVersion'] != 'mock-2.0':
+    if is_v2_snapshot(snapshot) and rules['rulesVersion'] != 'mock-2.0':
         rules = profile(rules)
     data = deepcopy(snapshot)
     fields = data.get('fields', {})
@@ -127,7 +135,7 @@ def run_module(module, snapshot, *, rules=None):
     data['medicationClasses'] = sorted({medication_class(row) for row in drugs if medication_class(row)})
     # v1.2 requires doctor-confirmed reuse; v2 derives reuse from dated observations.
     if module == 'M2' and 'observations' in data:
-        evidence = (recent_v2_evidence(data['observations'], data['visitTime']) if is_v2_form(snapshot.get('formVersionLabel'))
+        evidence = (recent_v2_evidence(data['observations'], data['visitTime']) if is_v2_snapshot(snapshot)
                     else recent_evidence(fields, data['observations'], data['visitTime'], data.get('recentTestEvidence', {})))
         data['recentTestEvidence'], data['recentTests'] = evidence, list(evidence)
     data['effective_diagnosis'] = effective_diagnosis(snapshot)
@@ -176,7 +184,7 @@ def run_module(module, snapshot, *, rules=None):
         for alert in output['canh_bao']:
             classes = projection['relatedClassesByAlert'].get(alert['id'], [])
             alert['thuoc_lien_quan'] = sorted({r['id'] for r in drugs if medication_class(r) in classes})
-    if is_v2_form(snapshot.get('formVersionLabel')):
+    if is_v2_snapshot(snapshot):
         output['rulesVersion'] = rules['rulesVersion']
         if module != 'M1':
             output, extra = run_v2(module, data, rules, output)

@@ -14,7 +14,7 @@ from .audit import record_audit_log
 from .auth import Principal, get_current_principal, get_client_ip, get_request_id
 from .care import require_visit_access
 from .db import parse_if_match, to_iso
-from .form_versions import is_v2_form, supports_workflow
+from .form_versions import form_row_contract, read_form_contract
 from .hf_ai import digest
 from .his_v2.rules import M2_DIAGNOSIS_FIELDS, PENDING_EF
 from .permissions import is_granted, require_grant
@@ -259,11 +259,12 @@ def access(conn, visit_id, principal, *, write=False):
         raise problem('VISIT_NOT_FOUND',404)
     if write and row['status']=='confirmed':
         raise problem('VISIT_ALREADY_CONFIRMED')
-    version=conn.execute('SELECT version_label FROM form_version WHERE id=%s',(row['form_version_id'],)).fetchone()
-    if principal.role == 'pharmacist' and version['version_label'] != 'v1.2':
+    version=conn.execute('SELECT version_label, definition_overrides FROM form_version WHERE id=%s',(row['form_version_id'],)).fetchone()
+    contract = form_row_contract(version)
+    if principal.role == 'pharmacist' and contract != 'v1.2':
         raise problem('WORKFLOW_FORBIDDEN',403)
-    if not supports_workflow(version['version_label']):
-        raise problem('FORM_VERSION_NOT_WORKFLOW_CAPABLE', detail=f"Lượt khám dùng phiên bản biểu mẫu {version['version_label']} chưa hỗ trợ Luồng 4 Module AI (chỉ hỗ trợ v1.2 và v2.x).")
+    if contract == 'legacy':
+        raise problem('FORM_VERSION_NOT_WORKFLOW_CAPABLE', detail=f"Lượt khám dùng phiên bản biểu mẫu {version['version_label']} chưa hỗ trợ Luồng 4 Module AI.")
     return row
 
 
@@ -344,8 +345,7 @@ def source_fields(conn, visit):
     for code in ('age','sex'):
         if fields.get(code,{}).get('value_state')=='answered':canonical.pop(code,None)
     fields.update(canonical)
-    label=conn.execute('SELECT version_label FROM form_version WHERE id=%s',(visit['form_version_id'],)).fetchone()['version_label']
-    if is_v2_form(label):
+    if read_form_contract(conn, visit['form_version_id']) == 'v2':
         from .his_v2.runtime import project_fields
         fields=project_fields(fields,detail,patient,visit,option_map)
     return {k:_normalize_field_answer(k,v) for k,v in fields.items()}
@@ -353,8 +353,7 @@ def source_fields(conn, visit):
 
 def rules_for_visit(conn,visit):
     rules=mock.load_rules()
-    label=conn.execute('SELECT version_label FROM form_version WHERE id=%s',(visit['form_version_id'],)).fetchone()['version_label']
-    if is_v2_form(label):
+    if read_form_contract(conn, visit['form_version_id']) == 'v2':
         from .his_v2.rules import profile
         rules=profile(rules)
     return rules
@@ -665,9 +664,9 @@ def make_snapshot(conn, visit, workflow, module, rules):
     observation_codes=dependencies|(M2_OBSERVATION_FIELDS if module=='m2' else set())
     fields={k:_normalize_field_answer(k,v) for k,v in fields.items() if k in dependencies}
     # Snapshot is a private allowlisted workflow projection, separate from the legacy AI export.
-    label=conn.execute('SELECT version_label FROM form_version WHERE id=%s',(visit['form_version_id'],)).fetchone()['version_label']
-    snap=dict(formVersionId=str(visit['form_version_id']),formVersionLabel=label,visitRevisionNo=visit['current_revision_no'],
-              mappingVersion='hf-map/2.0' if is_v2_form(label) else 'hf-map/1.1-test',fields=fields,upstreamDecisionIds=ids,selectedPrescription=prescription,
+    version=conn.execute('SELECT version_label, definition_overrides FROM form_version WHERE id=%s',(visit['form_version_id'],)).fetchone()
+    snap=dict(formVersionId=str(visit['form_version_id']),formVersionLabel=version['version_label'],visitRevisionNo=visit['current_revision_no'],
+              mappingVersion='hf-map/2.0' if form_row_contract(version) == 'v2' else 'hf-map/1.1-test',fields=fields,upstreamDecisionIds=ids,selectedPrescription=prescription,
               observations=[_normalize_observation(o) for o in workflow['observations'] if o.get('fieldCode') in observation_codes],
               lists={k:_normalize_field_answer(k,fields.get(k,{'value_state':'unknown','value':None})) for k in LISTS})
     try:
@@ -1017,7 +1016,7 @@ def post_decision(visitId:UUID,module:str,body:WorkflowDecisionRequest,request:R
             output=merged_confirmations(conn,run)
         else:
             output=deepcopy(body.output)
-            if is_v2_form(run['input_snapshot'].get('formVersionLabel')):
+            if run['input_snapshot'].get('mappingVersion') == 'hf-map/2.0':
                 if module == 'm1':
                     if output.get('kieu_hinh_ef') != PENDING_EF:
                         raise problem('M1_EF_PENDING', 422,
@@ -1100,8 +1099,7 @@ def on_visit_saved(conn, visit_id, request=None, principal=None):
     workflow=conn.execute('SELECT * FROM ai_workflow WHERE visit_id=%s FOR UPDATE',(visit_id,)).fetchone()
     if not workflow:
         visit=conn.execute('SELECT * FROM visit WHERE id=%s',(visit_id,)).fetchone()
-        label=conn.execute('SELECT version_label FROM form_version WHERE id=%s',(visit['form_version_id'],)).fetchone()
-        if supports_workflow(label['version_label']) and visit['status'] in ('draft','intake','waiting','in_progress'):load(conn,visit,write=True,request=request,principal=principal)
+        if read_form_contract(conn, visit['form_version_id']) != 'legacy' and visit['status'] in ('draft','intake','waiting','in_progress'):load(conn,visit,write=True,request=request,principal=principal)
         return
     visit=conn.execute('SELECT * FROM visit WHERE id=%s',(visit_id,)).fetchone()
     synchronize_source(conn,visit,workflow,request,principal)
@@ -1175,11 +1173,12 @@ def field_metadata(conn, visit):
 
 
 def attach_visit_workflow(conn, visit_id, detail, request=None, principal=None):
-    if not supports_workflow(detail['visit']['formVersionLabel']) or not conn.execute("SELECT to_regclass('ai_workflow') AS relation").fetchone()['relation']:
+    contract = read_form_contract(conn, detail['visit']['formVersionId'])
+    if contract == 'legacy' or not conn.execute("SELECT to_regclass('ai_workflow') AS relation").fetchone()['relation']:
         return
     visit=conn.execute('SELECT * FROM visit WHERE id=%s',(visit_id,)).fetchone()
     workflow=load(conn,visit,request=request,principal=principal)
-    if is_v2_form(detail['visit']['formVersionLabel']):
+    if contract == 'v2':
         from .his_v2.catalog import FIELDS
         auto={f['code'] for f in FIELDS if f['entryRole']=='auto'}
         if principal is not None and principal.role=='nurse':auto &= {'luot_tuoi','bmi','giam_ha_tu_the'}

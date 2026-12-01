@@ -7459,14 +7459,7 @@
         },
         "formVersionLabel": {
           "type": "string",
-          "anyOf": [
-            {
-              "const": "v1.2"
-            },
-            {
-              "pattern": "^v2[.][0-9]+$"
-            }
-          ]
+          "pattern": "^v[1-9][0-9]{0,8}[.](0|[1-9][0-9]{0,8})$"
         },
         "visitRevisionNo": {
           "type": "integer",

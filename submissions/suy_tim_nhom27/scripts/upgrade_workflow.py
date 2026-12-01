@@ -32,6 +32,7 @@ def upgrade(dsn, *, publish=False):
         conn.execute((ROOT/'database/migrations/013_role_permissions_and_workflow.sql').read_text(encoding='utf-8'))
         if has_v2:
             conn.execute((ROOT/'database/migrations/014_form_v2_revisions.sql').read_text(encoding='utf-8'))
+            conn.execute((ROOT/'database/migrations/015_form_version_labels.sql').read_text(encoding='utf-8'))
         if publish:
             with conn.transaction():
                 row = conn.execute("SELECT id,status,form_template_id FROM form_version WHERE version_label='v1.2' FOR UPDATE").fetchone()

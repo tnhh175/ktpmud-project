@@ -506,7 +506,7 @@
   const WF_ERROR_MESSAGES = {
     FORM_VERSION_NOT_WORKFLOW_CAPABLE: function (ctx) {
       const ver = ctx && ctx.formVersionLabel ? String(ctx.formVersionLabel).trim() : '';
-      return 'Lượt khám này dùng biểu mẫu cũ' + (ver ? ' (' + ver + ')' : '') + ' nên không chạy được Luồng 4 Module AI. Luồng 4 Module chỉ hỗ trợ biểu mẫu v1.2 và v2.x.';
+      return 'Biểu mẫu của lượt khám này' + (ver ? ' (' + ver + ')' : '') + ' chưa hỗ trợ Luồng 4 Module AI.';
     },
     VISIT_NOT_FOUND: NOT_FOUND_OR_NO_ACCESS_MSG,
     VISIT_ALREADY_CONFIRMED: 'Lượt khám đã được xác nhận nên không thể thay đổi hay chạy thêm Luồng 4 Module AI. Hãy tạo bản sửa mới nếu cần cập nhật.',
@@ -1131,12 +1131,9 @@
 
   const NURSE_SECTION_CODES = ['hanh_chinh', 'sinh_ton'];
 
-  function isV2FormLabel(label) {
-    return /^v2[.][0-9]+$/.test(label);
-  }
-
   function isFormV2(formVersion, sections) {
     if (formVersion) {
+      if (formVersion.formContract) return formVersion.formContract === 'v2';
       const lbl = String(formVersion.versionLabel || '').toLowerCase();
       if (/^v?2\./.test(lbl) || lbl.indexOf('2.0') >= 0 || Number(formVersion.versionNo) >= 4) return true;
     }
@@ -1149,6 +1146,7 @@
   }
 
   function isFormV12(formVersion, fieldDefs, sections) {
+    if (formVersion?.formContract) return formVersion.formContract !== 'legacy';
     if (isFormV2(formVersion, sections)) return true;
     if (formVersion) {
       const lbl = String(formVersion.versionLabel || '').toLowerCase();
@@ -1158,6 +1156,11 @@
       return fieldDefs.some(function (fd) { return fd && V12_NINE_FIELD_CODES.indexOf(fd.code) >= 0; });
     }
     return false;
+  }
+
+  function workflowUsesV2(workflow) {
+    const form = workflow.formRes;
+    return isFormV2(form?.formVersion || { versionLabel: workflow.visit?.formVersionLabel }, form?.sections);
   }
 
   function isNurseSection(sec) {
@@ -7418,7 +7421,7 @@
           (!isNurse
             ? (enc.isV12
                 ? '<button type="button" class="btn btn--navy btn--sm" data-nav="#/visits/' + esc(v.id) + '/workflow">Luồng 4 Module AI ' + ICONS.arrowRight + '</button>'
-                : '<span class="badge badge--neutral" title="Biểu mẫu cũ — chỉ hỗ trợ luồng AI ở v1.2 / v2.x">Biểu mẫu cũ — chỉ hỗ trợ luồng AI ở v1.2 / v2.x</span>')
+                : '<span class="badge badge--neutral">Biểu mẫu chưa hỗ trợ luồng AI</span>')
             : '') +
           '<button type="button" class="btn btn--secondary btn--sm" data-nav="' + (isNurse ? '#/nurse/visits' : ('#/patients/' + esc(v.patientId))) + '">' + ICONS.arrowLeft + (isNurse ? ' Lượt đã gửi' : ' Về hồ sơ') + '</button>' +
         '</div>' +
@@ -9028,7 +9031,7 @@
       skeleton.canh_bao = clone(latest.output.canh_bao);
       wfSyncM4DraftFromOutput(wf, latest.output, true);
     }
-    if (isV2FormLabel(wf.visit?.formVersionLabel)) {
+    if (workflowUsesV2(wf)) {
       if (mod === 'm1') {
         skeleton.kieu_hinh_ef = WF_M1_PENDING_EF;
         skeleton.stageProvisional = true;
@@ -9956,7 +9959,7 @@
         // BUG-12b (D5): Confirmation button strictly follows API availableActions ('confirm_m4'), never independently hidden
         (canConfirm ? (
           '<div class="wf-m4-save-row">' +
-            (isV2FormLabel(wf.visit?.formVersionLabel) ? demoButton('workflow-alerts') : '') +
+            (workflowUsesV2(wf) ? demoButton('workflow-alerts') : '') +
             '<button type="button" class="btn btn--secondary' + (wf.m4Saving ? ' is-loading' : '') + '" data-wf-save-m4-confirmations="1"' + (wf.m4Saving ? ' disabled' : '') + '>' + (wf.m4Saving ? 'Đang lưu xác nhận...' : 'Lưu xác nhận cảnh báo M4') + '</button>' +
           '</div>'
         ) : '') +
@@ -9971,7 +9974,7 @@
     if (!draft) return '';
     const meta = WF_MODULE_META[mod];
     const isM4 = mod === 'm4';
-    const isV2 = isV2FormLabel(wf.visit?.formVersionLabel);
+    const isV2 = workflowUsesV2(wf);
     let fieldsHtml = '';
     if (mod === 'm1') {
       fieldsHtml =
@@ -11596,7 +11599,7 @@
 
   function closeModal() {
     const m = state.modal;
-    if (m && m.type === 'change-password' && m.pending) return;
+    if (m?.pending && (m.type === 'change-password' || m.type === 'create-form-draft')) return;
     if (m && m.type === 'change-password') {
       document.querySelectorAll('#change-password-form input').forEach(function (input) { input.value = ''; });
       document.getElementById('app-root').inert = false;
@@ -12082,6 +12085,21 @@
           '<p class="field__help">Nội dung bệnh án chi tiết và mật khẩu không được lưu trong nhật ký hệ thống.</p>' +
         '</div>' +
         '<div class="modal__foot"><button type="button" class="btn btn--primary" data-action="close-modal">Đóng</button></div>';
+    }
+
+    if (m.type === 'create-form-draft') {
+      html = '<form id="create-form-draft-form">' +
+        '<div class="modal__head"><h2 class="modal__title" id="modal-title">Tạo bản nháp biểu mẫu</h2><button type="button" class="icon-btn" data-action="close-modal" aria-label="Đóng">' + ICONS.x + '</button></div>' +
+        '<div class="modal__body"><p>Bản gốc <strong>' + esc(m.baseLabel) + '</strong></p>' +
+          '<div class="form-grid-2">' +
+            '<div class="field"><label class="field__label" for="draft-version-major">Phiên bản chính (M)</label>' +
+              '<input class="input" id="draft-version-major" name="major" type="number" min="1" max="999999999" step="1" required value="' + esc(m.major) + '"></div>' +
+            '<div class="field"><label class="field__label" for="draft-version-minor">Phiên bản phụ (x)</label>' +
+              '<input class="input" id="draft-version-minor" name="minor" type="number" min="0" max="999999999" step="1" required value="' + esc(m.minor) + '"></div>' +
+          '</div><p class="field__help">Phiên bản mới <output id="draft-version-label" for="draft-version-major draft-version-minor">' + esc('v' + m.major + '.' + m.minor) + '</output></p>' +
+          '<p class="field__help" id="draft-version-error" role="alert" hidden></p></div>' +
+        '<div class="modal__foot"><button type="button" class="btn btn--secondary" data-action="close-modal">Hủy</button>' +
+          '<button type="submit" class="btn btn--primary">Tạo bản nháp</button></div></form>';
     }
 
     if (m.type === 'discard-form-draft') {
@@ -13428,6 +13446,47 @@
      Global Event Delegation (Clicks, Inputs, Changes, Submits, Shortcuts)
      ------------------------------------------------------------------------ */
   document.addEventListener('submit', async function (ev) {
+    if (ev.target && ev.target.id === 'create-form-draft-form') {
+      ev.preventDefault();
+      const m = state.modal;
+      const form = ev.target;
+      if (m?.type !== 'create-form-draft' || m.pending) return;
+      const versionLabel = 'v' + form.elements.major.valueAsNumber + '.' + form.elements.minor.valueAsNumber;
+      const error = form.querySelector('#draft-version-error');
+      if (state.adminForms.versions.some(function (version) { return version.versionLabel === versionLabel; })) {
+        error.textContent = 'Phiên bản ' + versionLabel + ' đã tồn tại. Hãy chọn số khác.';
+        error.hidden = false;
+        return;
+      }
+      m.pending = true;
+      form.querySelector('[type="submit"]').disabled = true;
+      error.hidden = true;
+      try {
+        const created = await api.createFormVersionDraft(m.formId, {
+          basedOnVersionId: m.baseId,
+          versionLabel: versionLabel,
+          changeNote: 'Bản nháp tạo từ ' + m.baseLabel
+        });
+        m.pending = false;
+        closeModal();
+        toast('Đã tạo bản nháp ' + created.versionLabel + '.', 'success');
+        state.adminForms.activeTab = 'editor';
+        await loadAdminForms(created.id);
+      } catch (err) {
+        if (err?.status === 401 || err?.status === 403) {
+          m.pending = false;
+          closeModal();
+          handleAuthOrError(err);
+          return;
+        }
+        error.textContent = err?.detail || 'Không thể tạo bản nháp biểu mẫu.';
+        error.hidden = false;
+      } finally {
+        m.pending = false;
+        form.querySelector('[type="submit"]').disabled = false;
+      }
+      return;
+    }
     if (ev.target && ev.target.id === 'change-password-form') {
       ev.preventDefault();
       await submitPasswordChange();
@@ -15727,18 +15786,13 @@
       return;
     }
     if (action === 'create-form-draft' && state.adminForms.template && state.adminForms.versionDetail) {
-      try {
-        const baseVer = state.adminForms.versionDetail.formVersion;
-        const created = await api.createFormVersionDraft(state.adminForms.template.id, {
-          basedOnVersionId: baseVer.id,
-          changeNote: 'Bản nháp tạo từ ' + baseVer.versionLabel
-        });
-        toast('Đã tạo bản nháp ' + created.versionLabel + '.', 'success');
-        state.adminForms.activeTab = 'editor';
-        await loadAdminForms(created.id);
-      } catch (err) {
-        handleAuthOrError(err, 'Không thể tạo bản nháp biểu mẫu.');
-      }
+      const base = state.adminForms.versionDetail.formVersion;
+      const parts = /^v?(\d+)\.(\d+)$/i.exec(base.versionLabel);
+      openModal({ type: 'create-form-draft', formId: state.adminForms.template.id,
+        baseId: base.id, baseLabel: base.versionLabel,
+        major: parts ? Number(parts[1]) : 1,
+        minor: Math.min(999999999, parts ? Number(parts[2]) + 1 : base.versionNo) });
+      document.getElementById('draft-version-major')?.focus();
       return;
     }
     if (action === 'cancel-form-draft-edits' && state.adminForms.versionDetail) {
@@ -15840,6 +15894,13 @@
 
     if (t.id === 'login-username') { state.login.username = t.value; return; }
     if (t.id === 'login-password') { state.login.password = t.value; return; }
+    if (t.id === 'draft-version-major' || t.id === 'draft-version-minor') {
+      const { major, minor } = t.form.elements;
+      t.form.querySelector('#draft-version-label').value = major.validity.valid && minor.validity.valid
+        ? 'v' + major.valueAsNumber + '.' + minor.valueAsNumber : '';
+      t.form.querySelector('#draft-version-error').hidden = true;
+      return;
+    }
 
     if (t.id === 'patient-search') {
       state.patients.q = t.value;

@@ -7,6 +7,7 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from psycopg import Error as DatabaseError
+from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
 from .audit import record_audit_log, sanitize_audit_detail
@@ -19,7 +20,7 @@ from .auth import (
     user_row_to_schema_dict,
 )
 from .db import compute_pagination, parse_if_match, to_date_iso, to_iso
-from .form_versions import V2_FORM_LABEL_PATTERN, is_v2_form
+from .form_versions import form_row_contract
 from .models import (
     AdminPatientItem,
     AdminPatientListResponse,
@@ -768,33 +769,41 @@ def create_form_version_draft(
                 ],
             )
 
-        max_no_row = conn.execute(
-            "SELECT COALESCE(MAX(version_no), 0) AS max_no FROM form_version WHERE form_template_id = %s",
+        versions = conn.execute(
+            "SELECT version_no, version_label FROM form_version WHERE form_template_id = %s",
             (str(formId),),
-        ).fetchone()
-        next_no = int(max_no_row["max_no"]) + 1
-        base_mapping = base_ver["definition_overrides"].get("_workflow", {}).get("mappingVersion")
-        if is_v2_form(base_ver["version_label"]) or base_mapping == "hf-map/2.0":
-            next_minor = conn.execute(
-                """
-                SELECT COALESCE(MAX(substring(version_label FROM 4)::int), 0) + 1 AS minor
-                FROM form_version
-                WHERE form_template_id = %s AND version_label ~ %s
-                """,
-                (str(formId), V2_FORM_LABEL_PATTERN),
-            ).fetchone()["minor"]
-            version_label = f"v2.{next_minor}"
-        else:
-            version_label = f"v1.{next_no - 1}"
+        ).fetchall()
+        next_no = max(row["version_no"] for row in versions) + 1
+        used_labels = {row["version_label"] for row in versions}
+        version_label = body.versionLabel
+        if version_label is None:
+            major, separator, minor = base_ver["version_label"].lower().removeprefix("v").partition(".")
+            if not separator or not major.isascii() or not major.isdecimal() or not minor.isascii() or not minor.isdecimal():
+                major, minor = "1", str(next_no - 2)
+            next_minor = int(minor) + 1
+            while f"v{int(major)}.{next_minor}" in used_labels:
+                next_minor += 1
+            if not 1 <= int(major) <= 999_999_999 or next_minor > 999_999_999:
+                raise ProblemError(422, "FIELD_VALIDATION_FAILED", "Cần chọn phiên bản",
+                                   "Hãy nhập số phiên bản chính và phụ trong khoảng cho phép.")
+            version_label = f"v{int(major)}.{next_minor}"
+        if version_label in used_labels:
+            raise ProblemError(409, "FORM_VERSION_LABEL_EXISTS", "Số phiên bản đã được dùng",
+                               f"Phiên bản {version_label} đã tồn tại. Hãy chọn số khác.")
+        overrides = dict(base_ver["definition_overrides"])
+        contract = form_row_contract(base_ver)
+        if "_formContract" not in overrides and overrides.get("_workflow", {}).get("mappingVersion") == "hf-map/2.0":
+            contract = "v2"
+        overrides["_formContract"] = contract
         change_note = body.changeNote or f"Bản nháp tạo từ {base_ver['version_label']}"
 
         new_ver = conn.execute(
             """
             INSERT INTO form_version (
                 form_template_id, version_no, version_label, status,
-                based_on_version_id, change_note, created_by
+                based_on_version_id, change_note, created_by, definition_overrides
             )
-            VALUES (%s, %s, %s, 'draft', %s, %s, %s)
+            VALUES (%s, %s, %s, 'draft', %s, %s, %s, %s)
             RETURNING *
             """,
             (
@@ -804,12 +813,9 @@ def create_form_version_draft(
                 str(base_ver["id"]),
                 change_note,
                 str(principal.user_id),
+                Jsonb(overrides),
             ),
         ).fetchone()
-
-        if base_ver.get("definition_overrides"):
-            from psycopg.types.json import Jsonb
-            conn.execute("UPDATE form_version SET definition_overrides=%s WHERE id=%s",(Jsonb(base_ver["definition_overrides"]),str(new_ver["id"])))
 
         base_sections = conn.execute(
             "SELECT * FROM form_section WHERE form_version_id = %s ORDER BY display_order ASC",

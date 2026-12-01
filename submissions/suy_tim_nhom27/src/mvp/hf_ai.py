@@ -8,7 +8,7 @@ import math
 import os
 from pathlib import Path
 from uuid import uuid4
-from .form_versions import is_v2_form
+from .form_versions import frozen_form_contract
 from .hf_registry import REGISTRY, MODULES
 from .models import ProblemError
 
@@ -171,7 +171,7 @@ def project_v11(snapshot, *, secret, key_version, module=None):
     from .hf_registry import REGISTRY_V11
     from .workflow_schema import SCHEMA, matches
     source=snapshot.get('hfSource') or {}
-    if (source.get('form',{}).get('formVersion') or {}).get('versionLabel')!='v1.2':
+    if frozen_form_contract(source.get('form',{}).get('formVersion') or {}) != 'v1.2':
         raise ValueError('1.1 requires a frozen v1.2 source')
     result=project(snapshot,secret=secret,key_version=key_version,module=module)
     fields=source.get('workflowFields') or {}
@@ -214,7 +214,7 @@ def project_v20(snapshot, *, secret, key_version, module=None):
     from .workflow_mock import load_rules
     from .workflow_schema import SCHEMA, matches
     source=snapshot.get('hfSource') or {}
-    if not is_v2_form(source.get('form',{}).get('formVersion',{}).get('versionLabel')):
+    if frozen_form_contract(source.get('form',{}).get('formVersion') or {}) != 'v2':
         raise ValueError('2.0 requires a frozen v2 source')
     result=project(snapshot,secret=secret,key_version=key_version,module=module)
     fields=source.get('workflowFields') or {}
@@ -250,8 +250,8 @@ def export_hf_input(visit_id,request,principal,module,diagnostic,version='1.0'):
             if not rev:pending=ProblemError(409,'VISIT_NOT_CONFIRMED','Thiếu snapshot','Không tìm thấy snapshot của bản xác nhận hiện tại.')
             else:
                 try:
-                    frozen_label=(rev['snapshot_data'].get('hfSource') or {}).get('form',{}).get('formVersion',{}).get('versionLabel')
-                    if is_v2_form(frozen_label):version='2.0'
+                    frozen_form=(rev['snapshot_data'].get('hfSource') or {}).get('form',{}).get('formVersion') or {}
+                    if frozen_form_contract(frozen_form) == 'v2':version='2.0'
                     projector=project_v20 if version=='2.0' else project_v11 if version=='1.1' else project
                     payload=projector(rev['snapshot_data'],secret=secret,key_version=key_version,module=module)
                     from .hf_schema import validate_export

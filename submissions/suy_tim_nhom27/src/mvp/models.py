@@ -8,6 +8,8 @@ from uuid import UUID
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from .form_versions import FormContract, VERSION_LABEL_PATTERN
+
 
 UserRole = Literal["doctor", "admin", "pharmacist", "nurse"]
 VisitStatus = Literal["draft", "intake", "waiting", "in_progress", "confirmed"]
@@ -440,6 +442,7 @@ class FormVersion(BaseModel):
     formTemplateId: UUID
     versionNo: int
     versionLabel: str
+    formContract: FormContract
     status: FormVersionStatus
     basedOnVersionId: UUID | None = None
     changeNote: str | None = None
@@ -492,6 +495,7 @@ class FormVersionDetailResponse(BaseModel):
 
 class CreateFormVersionDraftRequest(BaseModel):
     basedOnVersionId: UUID
+    versionLabel: str | None = Field(default=None, pattern=VERSION_LABEL_PATTERN)
     changeNote: str | None = Field(default=None, max_length=500)
 
 

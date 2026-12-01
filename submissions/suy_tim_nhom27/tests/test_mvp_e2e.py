@@ -22,6 +22,7 @@ if str(SUBMISSION_ROOT) not in sys.path:
     sys.path.insert(0, str(SUBMISSION_ROOT))
 
 from src.mvp.app import create_app  # noqa: E402
+from src.mvp.auth import hash_password  # noqa: E402
 
 
 PG_HOST = os.environ.get("MVP_TEST_PG_HOST", "127.0.0.1")
@@ -968,6 +969,65 @@ def test_tc05_rbac_k8_matrix_admin_users_and_audit_logs(client: TestClient) -> N
 # ---------------------------------------------------------------------------
 # TC-06 (Mục 8.6): FormVersion immutability (K4), Draft -> Edit -> Preview -> Diff -> Publish
 # ---------------------------------------------------------------------------
+def test_custom_form_version_label_keeps_v2_blood_pressure(client: TestClient, temp_pg_dsn: str) -> None:
+    nurse_password = "Synthetic@FormVersion2026"
+    with psycopg.connect(temp_pg_dsn) as conn:
+        base_id, template_id = conn.execute(
+            "SELECT id, form_template_id FROM form_version WHERE version_label='v2.0' AND status='published'"
+        ).fetchone()
+        conn.execute(
+            "INSERT INTO app_user (username, password_hash, full_name, role) VALUES (%s, %s, %s, 'nurse')",
+            ("synthetic.form-version", hash_password(nurse_password), "SYNTHETIC form version nurse"),
+        )
+    admin = _login(client, "admin_demo", "Admin@2026!")["accessToken"]
+    nurse = _login(client, "synthetic.form-version", nurse_password)["accessToken"]
+    versions = f"/api/v1/admin/forms/{template_id}/versions"
+    source = {"basedOnVersionId": str(base_id)}
+
+    duplicate = client.post(versions, headers=_auth_headers(admin), json={**source, "versionLabel": "v2.0"})
+    assert duplicate.status_code == 409
+    assert duplicate.json()["code"] == "FORM_VERSION_LABEL_EXISTS"
+    invalid = client.post(versions, headers=_auth_headers(admin), json={**source, "versionLabel": "v0.-1"})
+    assert invalid.status_code == 422
+
+    draft = client.post(versions, headers=_auth_headers(admin), json={**source, "versionLabel": "v7.4"})
+    assert draft.status_code == 201, draft.text
+    form = draft.json()
+    assert (form["versionLabel"], form["formContract"]) == ("v7.4", "v2")
+    published = client.post(
+        f"/api/v1/admin/form-versions/{form['id']}/publish",
+        headers=_auth_headers(admin, form["rowVersion"]), json={},
+    )
+    assert published.status_code == 200, published.text
+
+    patient = client.post(
+        "/api/v1/patients", headers=_auth_headers(nurse),
+        json={"fullName": "SYNTHETIC custom version", "sex": "female", "birthDate": "1955-06-15"},
+    )
+    assert patient.status_code == 201, patient.text
+    response = client.post(
+        f"/api/v1/patients/{patient.json()['id']}/visits", headers=_auth_headers(nurse),
+        json={"visitDate": "2026-12-01T09:25:00Z"},
+    )
+    assert response.status_code == 201, response.text
+    visit = response.json()
+    assert visit["formVersionId"] == form["id"]
+    path = f"/api/v1/visits/{visit['id']}"
+    expected = {"huyet_ap_tam_thu": 120, "huyet_ap_tam_truong": 80, "ha_tam_thu_dung": 112}
+    saved = client.put(
+        f"{path}/draft", headers=_auth_headers(nurse, visit["rowVersion"]),
+        json={"values": [{"fieldCode": code, "valueNum": value} for code, value in expected.items()]},
+    )
+    assert saved.status_code == 200, saved.text
+    detail = client.get(path, headers=_auth_headers(nurse)).json()
+    assert detail["visit"]["formVersionLabel"] == "v7.4"
+    assert {row["fieldCode"]: row["valueNum"] for row in detail["values"] if row["fieldCode"] in expected} == expected
+
+    successor = client.post(versions, headers=_auth_headers(admin), json={"basedOnVersionId": form["id"]})
+    assert successor.status_code == 201, successor.text
+    assert (successor.json()["versionLabel"], successor.json()["formContract"]) == ("v7.5", "v2")
+
+
 def test_tc06_form_version_immutability_diff_publish_and_visit_binding(
     client: TestClient, temp_pg_dsn: str
 ) -> None:

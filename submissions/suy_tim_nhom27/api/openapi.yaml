@@ -5026,6 +5026,9 @@ components:
         versionLabel:
           type: string
           title: Versionlabel
+        formContract:
+          type: string
+          enum: [legacy, 'v1.2', v2]
         status:
           type: string
           enum:
@@ -5077,6 +5080,7 @@ components:
       - formTemplateId
       - versionNo
       - versionLabel
+      - formContract
       - status
       - createdBy
       - createdAt
@@ -6990,6 +6994,12 @@ components:
           type: string
           format: uuid
           title: Basedonversionid
+        versionLabel:
+          anyOf:
+          - type: string
+            pattern: '^v[1-9][0-9]{0,8}[.](0|[1-9][0-9]{0,8})$'
+          - type: 'null'
+          description: Defaults to the next available minor version of the source.
         changeNote:
           anyOf:
           - type: string
