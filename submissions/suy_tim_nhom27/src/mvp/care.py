@@ -22,8 +22,11 @@ def admin(principal: Principal = Depends(require_role('admin', 'care_assignment'
 
 
 ACTIVE_ASSIGNMENT_SQL = 'ca.revoked_at IS NULL'  # retained legacy data, no access decisions
-ACCESS_EXISTS_SQL = """EXISTS (SELECT 1 FROM visit owned WHERE owned.patient_id=p.id
+DOCTOR_VISIT_ACCESS_SQL = """EXISTS (SELECT 1 FROM visit owned WHERE owned.patient_id=p.id
  AND owned.assigned_doctor_id=%s AND owned.status IN ('in_progress','confirmed'))"""
+# Before the first intake, the doctor who registered the patient can open the empty record.
+DOCTOR_PATIENT_ACCESS_SQL = f"""({DOCTOR_VISIT_ACCESS_SQL}
+ OR (p.created_by=%s AND NOT EXISTS (SELECT 1 FROM visit WHERE patient_id=p.id)))"""
 # Used only before form v2.0 is available; never grant all of sinh_ton_kham.
 NURSE_LEGACY_FIELD_CODES = frozenset({
  'bn_ma_ho_so','bn_ho_ten','bn_gioi_tinh','bn_ngay_sinh','luot_tuoi','so_vao_vien',
@@ -67,9 +70,11 @@ def require_patient_access(conn, patient_id, principal, *, write=False):
         raise missing()
     if principal.role == 'nurse':
         return None
-    if principal.role != 'doctor' or not conn.execute("""SELECT 1 FROM visit WHERE patient_id=%s
-        AND assigned_doctor_id=%s AND status IN ('in_progress','confirmed') LIMIT 1""",
-        (str(patient_id),str(principal.user_id))).fetchone():
+    doctor_id = str(principal.user_id)
+    if principal.role != 'doctor' or not conn.execute(
+        f"SELECT 1 FROM patient p WHERE p.id=%s AND {DOCTOR_PATIENT_ACCESS_SQL}",
+        (str(patient_id), doctor_id, doctor_id),
+    ).fetchone():
         raise missing()
     return None
 

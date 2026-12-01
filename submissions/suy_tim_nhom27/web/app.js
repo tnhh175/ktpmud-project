@@ -7647,16 +7647,6 @@
       '</div>'
     );
 
-    const AI_FALLBACK_FIELD_LABELS = {
-      thuoc_ghi_nhan: 'Danh sách thuốc đang dùng',
-      di_ung_adr: 'Tiền sử dị ứng / ADR',
-      cls_don_vi: 'Đơn vị xét nghiệm',
-      cls_thoi_diem: 'Thời điểm xét nghiệm',
-      cls_ecg_thoi_diem: 'Thời điểm điện tâm đồ (ECG)',
-      cls_sieu_am_tim_thoi_diem: 'Thời điểm siêu âm tim',
-      cls_xquang_thoi_diem: 'Thời điểm X-quang ngực'
-    };
-
     const isV2Review = isFormV2(fv, rev.formRes && rev.formRes.sections);
     const hasV2Catalog = isV2Review && Object.keys(defByCode).length > 0;
     const V2_LEGACY_TO_FIELD_MAP = {
@@ -7785,12 +7775,12 @@
         '<div class="ai-readiness-note ai-readiness-note--system" data-ai-v2-not-applicable="true">' +
           'Không áp dụng cho v2.0: ' +
           esc(notApplicableCodes.map(function (code) {
-            return AI_ISSUE_DISPLAY_LABELS[code] || AI_FALLBACK_FIELD_LABELS[code] || code;
+            return AI_ISSUE_DISPLAY_LABELS[code] || code;
           }).join(', ')) +
         '</div>'
       ) : '';
       const missingChipsHtml = missingCodes.map(function (code) {
-        const label = (defByCode[code] && defByCode[code].labelVi) || AI_ISSUE_DISPLAY_LABELS[code] || AI_FALLBACK_FIELD_LABELS[code] || code;
+        const label = (defByCode[code] && defByCode[code].labelVi) || AI_ISSUE_DISPLAY_LABELS[code] || code;
         const secCode = resolveFieldSectionCode(rev.formRes, code);
         return (
           '<button type="button" class="jump-chip jump-chip--info ai-missing-chip" data-review-jump="' + esc(secCode + ':' + code) + '" data-ai-missing-field="' + esc(code) + '" title="' + esc('Đi tới trường ' + label + ' trên biểu mẫu lượt khám') + '">' +
@@ -7800,7 +7790,7 @@
       }).join('');
       const firstCode = !isReady ? missingCodes[0] : '';
       const firstSec = firstCode ? resolveFieldSectionCode(rev.formRes, firstCode) : '';
-      const firstLabel = firstCode ? ((defByCode[firstCode] && defByCode[firstCode].labelVi) || AI_ISSUE_DISPLAY_LABELS[firstCode] || AI_FALLBACK_FIELD_LABELS[firstCode] || firstCode) : '';
+      const firstLabel = firstCode ? ((defByCode[firstCode] && defByCode[firstCode].labelVi) || AI_ISSUE_DISPLAY_LABELS[firstCode] || firstCode) : '';
       return (
         '<div class="card ai-module-card ' + (isReady ? 'ai-module-card--ready' : 'ai-module-card--missing') + '" data-ai-readiness-module="' + esc(m.aiModuleCode) + '">' +
           '<div class="ai-module-card__body">' +
@@ -8388,7 +8378,7 @@
       if (!idStr) return;
       const obs = obsList.find(function (o) { return o && String(o.id) === idStr; });
       if (obs && obs.answer && obs.answer.value_state === 'answered') {
-        const lbl = labelByCode[obs.fieldCode] || AI_FALLBACK_FIELD_LABELS[obs.fieldCode] || '';
+        const lbl = labelByCode[obs.fieldCode] || AI_ISSUE_DISPLAY_LABELS[obs.fieldCode] || '';
         const val = obs.answer.value;
         const valStr = (val !== null && val !== undefined && typeof val !== 'object')
           ? (String(val) + (obs.answer.unit ? (' ' + obs.answer.unit) : ''))
@@ -9547,7 +9537,7 @@
       else {
         const resolved = resolveFormFieldCode(wf.fieldMetadata, code);
         const fd = defs.find(function (d) { return d.code === resolved || d.code === code; });
-        label = (fd && fd.labelVi) || AI_FALLBACK_FIELD_LABELS[code] || 'trường "' + code + '" thay đổi';
+        label = (fd && fd.labelVi) || AI_ISSUE_DISPLAY_LABELS[code] || 'trường "' + code + '" thay đổi';
       }
       if (labels.indexOf(label) < 0) labels.push(label);
     });
@@ -9726,7 +9716,7 @@
       if (m) {
         const rawCode = m[1];
         const resolved = resolveFormFieldCode(fieldMeta, rawCode);
-        const lbl = labelByCode[resolved] || labelByCode[rawCode] || AI_FALLBACK_FIELD_LABELS[resolved] || AI_FALLBACK_FIELD_LABELS[rawCode] || '';
+        const lbl = labelByCode[resolved] || labelByCode[rawCode] || AI_ISSUE_DISPLAY_LABELS[resolved] || AI_ISSUE_DISPLAY_LABELS[rawCode] || '';
         if (lbl && !seenCodes[resolved]) {
           seenCodes[resolved] = true;
           missingFields.push({ code: resolved, label: lbl });
@@ -9839,7 +9829,7 @@
             const valStr = (val !== null && val !== undefined && typeof val !== 'object') ? String(val) : 'Dữ liệu có cấu trúc';
             const prev = obs.visitId && wf && wf.visitId && String(obs.visitId) !== String(wf.visitId);
             lines.push(
-              '<div class="wf-m2-row"><div><strong>' + esc(labelByCode[obs.fieldCode] || AI_FALLBACK_FIELD_LABELS[obs.fieldCode] || r.label) + '</strong>' +
+              '<div class="wf-m2-row"><div><strong>' + esc(labelByCode[obs.fieldCode] || AI_ISSUE_DISPLAY_LABELS[obs.fieldCode] || r.label) + '</strong>' +
               '<div class="cell-sub">Giá trị: ' + esc(valStr) + (obs.answer.unit ? ' ' + esc(obs.answer.unit) : '') +
               (obs.answer.measuredAt ? ' · đo lúc ' + esc(formatDateTime(obs.answer.measuredAt)) : '') +
               ' · Nguồn: ' + (prev ? 'Lượt khám trước' : 'Lượt khám hiện tại') + ' · Xét nghiệm: ' + esc(r.label) + '</div></div>' + sug + '</div>'

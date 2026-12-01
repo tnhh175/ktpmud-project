@@ -207,6 +207,44 @@ def test_change_own_password_keeps_current_session(
     assert _login(client, username, new_password)["user"]["username"] == username
 
 
+def test_doctor_can_open_only_their_new_patient_before_intake(client: TestClient, temp_pg_dsn: str) -> None:
+    synthetic_password = "Synthetic@PatientScope2026"
+    with psycopg.connect(temp_pg_dsn) as conn, conn.cursor() as cursor:
+        cursor.executemany(
+            "INSERT INTO app_user (username, password_hash, full_name, role) VALUES (%s, %s, %s, %s)",
+            [
+                (username, hash_password(synthetic_password), "SYNTHETIC patient scope", role)
+                for username, role in (("synthetic.scope.nurse", "nurse"), ("synthetic.scope.doctor", "doctor"))
+            ],
+        )
+    creator = _auth_headers(_login(client, "doctor_demo", "Doctor@2026!")["accessToken"])
+    other = _auth_headers(_login(client, "synthetic.scope.doctor", synthetic_password)["accessToken"])
+    nurse = _auth_headers(_login(client, "synthetic.scope.nurse", synthetic_password)["accessToken"])
+    patient = client.post(
+        "/api/v1/patients", headers=creator,
+        json={"fullName": "SYNTHETIC doctor-created patient", "sex": "female", "birthDate": "1955-06-15"},
+    )
+    assert patient.status_code == 201, patient.text
+    record = patient.json()
+    path = f"/api/v1/patients/{record['id']}"
+    params = {"q": record["patientCode"]}
+
+    detail = client.get(path, headers=creator)
+    assert detail.status_code == 200, detail.text
+    assert detail.json()["hasVisits"] is False
+    listed = client.get("/api/v1/patients", headers=creator, params=params)
+    assert listed.status_code == 200, listed.text
+    assert [item["patient"]["id"] for item in listed.json()["items"]] == [record["id"]]
+    assert client.get(f"{path}/visits", headers=creator).status_code == 200
+    assert client.get(path, headers=other).status_code == 404
+    assert client.get("/api/v1/patients", headers=other, params=params).json()["items"] == []
+
+    opened = client.post(f"{path}/visits", headers=nurse, json={"visitDate": "2026-12-01T08:00:00Z"})
+    assert opened.status_code == 201, opened.text
+    assert client.get(path, headers=creator).status_code == 404
+    assert client.get("/api/v1/patients", headers=creator, params=params).json()["items"] == []
+
+
 def test_tc01_patients_and_two_isolated_visits(client: TestClient) -> None:
     doc = _login(client, "doctor_demo", "Doctor@2026!")
     tok = doc["accessToken"]

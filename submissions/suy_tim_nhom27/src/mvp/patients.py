@@ -9,7 +9,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
 
 from .audit import record_audit_log
-from .care import ACCESS_EXISTS_SQL, has_record_status_schema, require_patient_access
+from .care import DOCTOR_PATIENT_ACCESS_SQL, DOCTOR_VISIT_ACCESS_SQL, has_record_status_schema, require_patient_access
 from .auth import Principal, get_client_ip, get_request_id, require_role
 from .permissions import is_granted
 from .db import compute_pagination, num_to_json, parse_if_match, to_date_iso, to_iso
@@ -399,8 +399,16 @@ def list_patients(
             "Chỉ bác sĩ được xem hồ sơ đã lưu trữ của bệnh nhân mình phụ trách.",
             errors=[{"fieldCode": "recordStatus", "message": "Giá trị archived chỉ dành cho bác sĩ."}],
         )
-    where_clauses: list[str] = [ACCESS_EXISTS_SQL] if principal.role == "doctor" else []
-    params: list[Any] = [str(principal.user_id)] if principal.role == "doctor" else []
+    where_clauses: list[str] = []
+    params: list[Any] = []
+    if principal.role == "doctor":
+        doctor_id = str(principal.user_id)
+        if recordStatus == "archived":
+            where_clauses.append(DOCTOR_VISIT_ACCESS_SQL)
+            params.append(doctor_id)
+        else:
+            where_clauses.append(DOCTOR_PATIENT_ACCESS_SQL)
+            params.extend((doctor_id, doctor_id))
 
     if q and q.strip():
         like = f"%{q.strip()}%"

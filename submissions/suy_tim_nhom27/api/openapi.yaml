@@ -265,6 +265,9 @@ paths:
       - Patients
       summary: List Patients
       operationId: listPatients
+      description: >-
+        Bác sĩ xem hồ sơ có lượt đã nhận và hồ sơ do chính mình tạo khi chưa có lượt khám.
+        Hồ sơ lưu trữ vẫn giới hạn theo lượt đã nhận.
       security:
       - HTTPBearer: []
       parameters:
@@ -466,6 +469,9 @@ paths:
       - Patients
       summary: Get Patient
       operationId: getPatient
+      description: >-
+        Bác sĩ có thể mở hồ sơ do chính mình tạo trước khi có lượt khám.
+        Khi hồ sơ có lượt, quyền mở dựa trên lượt bác sĩ đã nhận.
       security:
       - HTTPBearer: []
       parameters:
