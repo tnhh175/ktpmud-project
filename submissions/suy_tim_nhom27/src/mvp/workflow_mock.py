@@ -77,8 +77,23 @@ def recent_evidence(fields, observations, visit_time, requested):
     return valid
 
 
+M2_V2_RESULT_GROUPS = {
+    'bnp_ntprobnp': (('cls_bnp', 'cls_nt_probnp'),),
+    'sieu_am_tim': (('cls_lvef',),),
+    'ecg': (('ecg_12_chuyen_dao',),),
+    'xquang': (('xquang_nguc_thang',),),
+    'ure_creatinin_egfr': (('cls_creatinin', 'egfr_ckd_epi'),),
+    'kali_natri': (('cls_kali',), ('cls_natri',)),
+    'duong_huyet_hba1c': (('cls_hba1c',),),
+}
+M2_V2_RESULT_FIELDS = {
+    code for group in M2_V2_RESULT_GROUPS.values() for alternatives in group for code in alternatives
+}
+M2_V2_UNDATED_RESULT_FIELDS = ('ecg_12_chuyen_dao', 'xquang_nguc_thang')
+
+
 def recent_v2_evidence(observations, visit_time):
-    """Use snapshot observations, never client flags or invented numeric values."""
+    """Use valid dated observations or saved structured results without a required date."""
     from .workflow_schema import SCHEMA, matches
     at = datetime.fromisoformat(visit_time.replace('Z', '+00:00'))
     if at.tzinfo is None:
@@ -87,26 +102,30 @@ def recent_v2_evidence(observations, visit_time):
     for obs in observations:
         code, obj = obs.get('fieldCode'), obs.get('answer', {})
         schema = SCHEMA['$defs']['fields']['properties'].get(code)
-        if not schema or obj.get('value_state') != 'answered' or not matches(obj, schema):
+        if code not in M2_V2_RESULT_FIELDS or not schema or obj.get('value_state') != 'answered' or not matches(obj, schema):
             continue
-        try:
-            when = datetime.fromisoformat(obj['measuredAt'].replace('Z', '+00:00'))
-            if when.tzinfo is None or not timedelta(0) <= at - when <= timedelta(days=30):
+        if code in M2_V2_UNDATED_RESULT_FIELDS and not any(
+            value is not None and value != 'unknown' for value in obj['value'].values()
+        ):
+            continue
+        measured_at = obj.get('measuredAt')
+        if measured_at is None and code in M2_V2_UNDATED_RESULT_FIELDS:
+            when = at
+        else:
+            try:
+                when = datetime.fromisoformat(measured_at.replace('Z', '+00:00'))
+                if when.tzinfo is None or not timedelta(0) <= at - when <= timedelta(days=30):
+                    continue
+            except (ValueError, TypeError, AttributeError):
                 continue
-        except (KeyError, ValueError, TypeError, AttributeError):
-            continue
         if code not in valid or when > valid[code][0]:
             valid[code] = (when, obs)
-    groups = {'bnp_ntprobnp': [('cls_bnp', 'cls_nt_probnp')], 'sieu_am_tim': [('cls_lvef',)],
-        'ecg': [('ecg_12_chuyen_dao',)], 'xquang': [('xquang_nguc_thang',)],
-        'ure_creatinin_egfr': [('cls_creatinin', 'egfr_ckd_epi')],
-        'kali_natri': [('cls_kali',), ('cls_natri',)]}
     result = {}
-    for key, required in groups.items():
+    for key, required in M2_V2_RESULT_GROUPS.items():
         sources = [next((valid[c][1] for c in alternatives if c in valid), None) for alternatives in required]
         if all(sources):
             result[key] = {'id': sources[0]['id'], 'fieldCode': sources[0]['fieldCode'],
-                'measuredAt': sources[0]['answer']['measuredAt'],
+                'measuredAt': sources[0]['answer'].get('measuredAt'),
                 'observationIds': [o['id'] for o in sources]}
     return result
 
@@ -133,7 +152,7 @@ def run_module(module, snapshot, *, rules=None):
     drugs = [] if module == 'M1' else [row for key in rules['outputProjection']['medicationFields']
              for row in (fields.get(key, {}).get('value') or [])]
     data['medicationClasses'] = sorted({medication_class(row) for row in drugs if medication_class(row)})
-    # v1.2 requires doctor-confirmed reuse; v2 derives reuse from dated observations.
+    # v1.2 requires doctor-confirmed reuse; v2 uses the saved observations.
     if module == 'M2' and 'observations' in data:
         evidence = (recent_v2_evidence(data['observations'], data['visitTime']) if is_v2_snapshot(snapshot)
                     else recent_evidence(fields, data['observations'], data['visitTime'], data.get('recentTestEvidence', {})))

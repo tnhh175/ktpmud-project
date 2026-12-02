@@ -8067,8 +8067,8 @@
         WF_M2_TESTS.forEach(function (t) {
           const e = goiY[t.key];
           if (!e) return;
-          if (e.trang_thai === 'Đề xuất') proposedNames.push(t.label);
-          if (e.trang_thai === 'Đã có kết quả gần đây' || (Array.isArray(e.evidenceObservationIds) && e.evidenceObservationIds.length > 0)) recentCount += 1;
+          if (wfM2HasResult(e)) recentCount += 1;
+          else if (e.trang_thai === 'Đề xuất') proposedNames.push(t.label);
         });
         bodyHtml =
           renderM2Diagnosis(out) +
@@ -9486,7 +9486,7 @@
 
   function renderM2RecentTestEvidenceBox(wf, isReadonly) {
     const automaticReuse = isFormV2(wf.formRes && wf.formRes.formVersion, wf.formRes && wf.formRes.sections);
-    // v2: the M2 result already lists these under "Kết quả xét nghiệm đã có (tham khảo)"; avoid a duplicate box.
+    // v2 lists this evidence under "Xét nghiệm đã có kết quả".
     if (automaticReuse) return '';
     const obsList = Array.isArray(wf.observations) ? wf.observations : [];
     const rows = [];
@@ -9748,6 +9748,11 @@
     return '<div class="wf-human-gaps" data-wf-human-gaps="' + esc(mod) + '">' + fieldsHtml + caveatsHtml + '</div>';
   }
 
+  function wfM2HasResult(entry) {
+    return entry.trang_thai === 'Đã có kết quả gần đây' ||
+      (Array.isArray(entry.evidenceObservationIds) && entry.evidenceObservationIds.length > 0);
+  }
+
   function renderM2Diagnosis(output) {
     return '<div class="wf-subblock"><h4>Kiểu hình EF và stage sau cận lâm sàng</h4><p>' +
       esc(output.kieu_hinh_ef || 'Chưa phân loại – chờ cận lâm sàng') + ' · ' +
@@ -9795,18 +9800,15 @@
     if (mod === 'm2') {
       const goiY = output.goi_y_chi_dinh || {};
       const proposed = [];
-      const recent = [];
+      const withResults = [];
       const notProposed = [];
-      const legacyLocked = [];
       WF_M2_TESTS.forEach(function (t) {
         const entry = goiY[t.key];
         if (!entry) return;
         const row = Object.assign({ label: t.label, dd: t.dd, key: t.key }, entry);
-        // Old stored runs may still carry the state 'Đã có kết quả gần đây' (duplicate lock).
-        if (entry.trang_thai === 'Đề xuất') proposed.push(row);
-        else if (entry.trang_thai === 'Đã có kết quả gần đây') legacyLocked.push(row);
+        if (wfM2HasResult(entry)) withResults.push(row);
+        else if (entry.trang_thai === 'Đề xuất') proposed.push(row);
         else notProposed.push(row);
-        if (entry.trang_thai !== 'Đã có kết quả gần đây' && Array.isArray(entry.evidenceObservationIds) && entry.evidenceObservationIds.length > 0) recent.push(row);
       });
       const refRowsHtml = (function () {
         const obsList = (wf && Array.isArray(wf.observations)) ? wf.observations : [];
@@ -9814,8 +9816,8 @@
         const labelByCode = {};
         defs.forEach(function (fd) { if (fd && fd.code && fd.labelVi) labelByCode[fd.code] = fd.labelVi; });
         const lines = [];
-        recent.forEach(function (r) {
-          const sug = r.trang_thai === 'Đề xuất' ? '<span class="badge badge--info badge--xs">Đang được đề xuất</span>' : '';
+        withResults.forEach(function (r) {
+          const rowStart = lines.length;
           (r.evidenceObservationIds || []).forEach(function (id) {
             const obs = obsList.find(function (o) { return o && String(o.id) === String(id); });
             if (!obs || !obs.answer || obs.answer.value_state !== 'answered') return;
@@ -9826,26 +9828,29 @@
               '<div class="wf-m2-row"><div><strong>' + esc(labelByCode[obs.fieldCode] || AI_ISSUE_DISPLAY_LABELS[obs.fieldCode] || r.label) + '</strong>' +
               '<div class="cell-sub">Giá trị: ' + esc(valStr) + (obs.answer.unit ? ' ' + esc(obs.answer.unit) : '') +
               (obs.answer.measuredAt ? ' · đo lúc ' + esc(formatDateTime(obs.answer.measuredAt)) : '') +
-              ' · Nguồn: ' + (prev ? 'Lượt khám trước' : 'Lượt khám hiện tại') + ' · Xét nghiệm: ' + esc(r.label) + '</div></div>' + sug + '</div>'
+              ' · Nguồn: ' + (prev ? 'Lượt khám trước' : 'Lượt khám hiện tại') + ' · Xét nghiệm: ' + esc(r.label) + '</div></div></div>'
             );
           });
+          if (lines.length === rowStart) {
+            lines.push('<div class="wf-m2-row"><div><strong>' + esc(r.label) + '</strong>' +
+              wfFormatEvidenceDisplay(r.evidenceObservationIds, wf) +
+              '</div><span class="badge badge--success">Đã có kết quả</span></div>');
+          }
         });
-        legacyLocked.forEach(function (r) {
-          lines.push('<div class="wf-m2-row"><div><strong>' + esc(r.label) + '</strong><div class="cell-sub">' + esc(wfStripTechnicalCodes(r.ly_do)) + '</div>' + wfFormatEvidenceDisplay(r.evidenceObservationIds, wf) + '</div><span class="badge badge--success">Đã có kết quả</span></div>');
-        });
-        return lines.length ? '<div class="wf-m2-list">' + lines.join('') + '</div>' : '<p class="field__help">Chưa có kết quả xét nghiệm nào được ghi nhận kèm thời điểm đo.</p>';
+        return '<div class="wf-m2-list">' + lines.join('') + '</div>';
       })();
+      const m2State = wf && wf.data && wf.data.modules && wf.data.modules.m2;
+      const canEditResults = !readonlyPreview && m2State && !wf.isPharmacistView && !wf.runningModule &&
+        !(wf.visit && wf.visit.status === 'confirmed') && (m2State.availableActions || []).includes('edit');
       const prioCls = output.muc_uu_tien === 'Cấp cứu' ? 'error' : (output.muc_uu_tien === 'Trong 24 giờ' ? 'warn' : 'info');
       const renderRows = function (arr, badgeCls) {
         if (arr.length === 0) return '<p class="field__help">Không có mục nào.</p>';
         return '<div class="wf-m2-list">' + arr.map(function (r) {
           const cleanReason = wfStripTechnicalCodes(r.ly_do);
-          const evidenceHtml = wfFormatEvidenceDisplay(r.evidenceObservationIds, wf);
           return (
             '<div class="wf-m2-row">' +
               '<div><strong>' + esc(r.label) + '</strong>' +
               (cleanReason ? '<div class="cell-sub">' + esc(cleanReason) + '</div>' : '') +
-              evidenceHtml +
               '</div>' +
               '<span class="badge badge--' + badgeCls + '">' + esc(r.trang_thai) + '</span>' +
             '</div>'
@@ -9861,7 +9866,9 @@
         '</div>' +
         '<div class="banner banner--info"><div class="banner__main">' + ICONS.shield + '<div><p class="banner__title">Lưu ý thủ thuật xâm lấn</p><p class="banner__desc">' + esc(wfStripTechnicalCodes(output.canh_bao_xam_lan || 'Không chỉ định thăm dò xâm lấn chỉ dựa trên tuổi đơn thuần.')) + '</p></div></div></div>' +
         '<div class="wf-subblock"><h4>Đề xuất thực hiện (' + proposed.length + ')</h4>' + renderRows(proposed, 'info') + '</div>' +
-        '<div class="wf-subblock"><h4>Kết quả xét nghiệm đã có (tham khảo)</h4><p class="field__help">Kết quả ghi nhận trong 30 ngày tính đến thời điểm khám. Kết quả đã có không làm mất đề xuất; bác sĩ cân nhắc có cần đo lại. Bác sĩ xác minh chỉ định, không tạo y lệnh tự động.</p>' + refRowsHtml + '</div>' +
+        (withResults.length ? '<details class="wf-details"><summary>Xét nghiệm đã có kết quả (' + withResults.length + ')</summary>' +
+          refRowsHtml + (canEditResults ? '<div class="wf-subblock"><button type="button" class="btn btn--secondary btn--sm" data-wf-action="edit" data-wf-module="m2">Chỉnh sửa trong biểu mẫu</button></div>' : '') +
+          '</details>' : '') +
         '<details class="wf-details"><summary>Không đề xuất (' + notProposed.length + ' mục)</summary>' + renderRows(notProposed, 'neutral') + '</details>' +
         gapsHtml
       );

@@ -149,9 +149,7 @@ def run_v2(module,snapshot,rules,legacy_output):
     out=deepcopy(legacy_output)
     out.update(rulesVersion='mock-2.0',clinicalUse=False,displayLabel=rules['displayLabel'])
     if module=='M2':
-        # Suggestions come from the rules and this visit's data only. A result already on
-        # file never removes a suggestion; it is attached as reference evidence and the
-        # doctor decides whether to repeat the test. No duplicate lock for v2.
+        # Existing results can suppress suggestions without locking form edits in v2.
         for key,entry in out['goi_y_chi_dinh'].items():
             if entry.get('trang_thai')=='Đã có kết quả gần đây':
                 out['goi_y_chi_dinh'][key]={'trang_thai':'Không đề xuất','ly_do':'Chưa có luật đề xuất mục này; bác sĩ tự đánh giá, không có nghĩa là không cần làm.'}
@@ -163,15 +161,16 @@ def run_v2(module,snapshot,rules,legacy_output):
             for key in ('bnp_ntprobnp','ecg','sieu_am_tim','xquang','cong_thuc_mau','ure_creatinin_egfr',
                         'kali_natri','chuc_nang_gan','duong_huyet_hba1c','tsh','ferritin_tsat'):
                 out['goi_y_chi_dinh'][key]={'trang_thai':'Đề xuất','ly_do':'Luật 2.1–2.2; bác sĩ xác minh chỉ định, không tạo y lệnh tự động.'}
-        for key,evidence in snapshot.get('recentTestEvidence',{}).items():
-            entry=out['goi_y_chi_dinh'][key]
-            entry['evidenceObservationIds']=evidence.get('observationIds',[evidence['id']])
-            if entry['trang_thai']=='Đề xuất':
-                entry['ly_do']+=' Đã có kết quả trong lượt khám này (xem mục tham khảo); bác sĩ cân nhắc có cần đo lại.'
         ecg=val('ecg_12_chuyen_dao') or {}
         if numeric('cls_lvef','lte',40) and (val('dau_nguc') is True or val('ts_benh_mach_vanh_nmct') is True or ecg.get('pathological_q') is True):
             matched.append('2.3')
             out['goi_y_chi_dinh']['danh_gia_mach_vanh']={'trang_thai':'Đề xuất','ly_do':'Luật 2.3; bác sĩ phân tầng nguy cơ, kiểm tra đau ngực dù tối ưu nội khoa trước chọn MSCT hoặc chụp mạch qua da.'}
+        for key,evidence in snapshot.get('recentTestEvidence',{}).items():
+            out['goi_y_chi_dinh'][key].update(
+                trang_thai='Đã có kết quả gần đây',
+                ly_do='Đã ghi nhận kết quả hợp lệ trong biểu mẫu.',
+                evidenceObservationIds=evidence.get('observationIds',[evidence['id']]),
+            )
         if out.get('kieu_hinh_ef')=='HFpEF' and 'day_that_trai' in (val('bat_thuong_cau_truc_chi_tiet') or []):
             out['dataGaps'].append('Luật 2.4: bác sĩ xác minh tuổi cao và phì đại thất trái không do THA trước cân nhắc MRI LGE hoặc SPECT 99mTc-bisphosphonate; không tự đặt ngưỡng tuổi.')
         out['dataGaps']=[g for g in out['dataGaps'] if not g.startswith('Mock chỉ có luật')]

@@ -4,7 +4,7 @@ from copy import deepcopy
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 import re
-from uuid import UUID, uuid4
+from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -185,11 +185,26 @@ def _normalize_observation(obs):
 
 def _module_dependencies(module, rules):
     deps = set(rules['outputProjection']['gapFields'][module.upper()]) | set(rules['workflowPolicy']['requiredResolved'][module.upper()])
+    if module == 'm2' and rules['rulesVersion'] == 'mock-2.0':
+        deps |= mock.M2_V2_RESULT_FIELDS
     if module == 'm3':
         deps.add('egfr_formula')
     if module == 'm4':
         deps |= {'so_luong_thuoc_dong_thoi', 'co_da_thuoc', 'nhom_thuoc_tu_dong'}
     return deps
+
+
+def m2_form_observations(workflow):
+    observations = list(workflow['observations'])
+    existing_codes = {obs['fieldCode'] for obs in observations}
+    for code in mock.M2_V2_UNDATED_RESULT_FIELDS:
+        answer = workflow['fields'].get(code, {})
+        if code not in existing_codes and answer.get('value_state') == 'answered' and not answer.get('measuredAt'):
+            observation_id = uuid5(NAMESPACE_URL, f"hfcare:form-result:{workflow['visit_id']}:{code}")
+            observations.append({'id': str(observation_id), 'fieldCode': code, 'answer': answer})
+    return observations
+
+
 DRUG_CLASSES = {'MRA','ACEI','ARB','ARNI','NSAID','digoxin','amiodarone',
                 'loop_diuretic','beta_blocker','SGLT2i','other','corticosteroid','TZD','class_I_antiarrhythmic'}
 GROUP_CLASSES = {'mra':'MRA','sglt2i':'SGLT2i',
@@ -453,6 +468,16 @@ def state(conn, visit, workflow, rules=None):
         missing,unknown=required(module,fields,rules)
         upstream=all(m in decisions and not workflow['module_meta'].get(m,{}).get('staleAt') for m in MODULES[:i])
         stale=bool(meta.get('staleAt') and run)
+        stale_reasons = meta.get('reasons',[]) if stale else []
+        if module == 'm2' and not stale and run and run['status'] == 'succeeded' and not decision and rules['rulesVersion'] == 'mock-2.0':
+            previous_ids = {obs['id'] for obs in run['input_snapshot']['observations']}
+            new_fields = {
+                obs['fieldCode'] for obs in m2_form_observations(workflow)
+                if obs['fieldCode'] in mock.M2_V2_RESULT_FIELDS and obs['id'] not in previous_ids
+            }
+            if new_fields:
+                stale = True
+                stale_reasons = ['INPUT_CHANGED:' + code for code in sorted(new_fields)]
         editing=bool(meta.get('editing'))
         running=bool(run and run['status']=='running')
         current=('stale' if stale else 'accepted' if decision else 'locked' if not upstream else
@@ -482,7 +507,7 @@ def state(conn, visit, workflow, rules=None):
             actions=[]
         modules[module]=dict(module=module,state=current,attemptCount=attempt,latestRunId=str(run['id']) if run else None,
             effectiveDecisionId=str(decision['id']) if decision else None,decisionSource=decision['source'] if decision else None,
-            missingFieldCodes=[form_code(k) for k in missing],unknownFieldCodes=unknown,staleReasons=meta.get('reasons',[]) if stale else [],
+            missingFieldCodes=[form_code(k) for k in missing],unknownFieldCodes=unknown,staleReasons=stale_reasons,
             isEditing=editing,isRunning=running,availableActions=actions,
             staleChangedAt=meta.get('staleAt') if stale else None,staleChangedModule=meta.get('staleModule') if stale else None)
     return dict(visitId=str(visit['id']),rowVersion=workflow['row_version'],contractVersion=CONTRACT,engine='mock-rules',
@@ -662,12 +687,16 @@ def make_snapshot(conn, visit, workflow, module, rules):
     dependencies=set(rules['outputProjection']['gapFields'][module.upper()])|set(rules['workflowPolicy']['requiredResolved'][module.upper()])
     if module=='m3':dependencies.add('egfr_formula')
     observation_codes=dependencies|(M2_OBSERVATION_FIELDS if module=='m2' else set())
+    observations=workflow['observations']
+    if module=='m2' and rules['rulesVersion']=='mock-2.0':
+        observation_codes |= mock.M2_V2_RESULT_FIELDS
+        observations = m2_form_observations(workflow)
     fields={k:_normalize_field_answer(k,v) for k,v in fields.items() if k in dependencies}
     # Snapshot is a private allowlisted workflow projection, separate from the legacy AI export.
     version=conn.execute('SELECT version_label, definition_overrides FROM form_version WHERE id=%s',(visit['form_version_id'],)).fetchone()
     snap=dict(formVersionId=str(visit['form_version_id']),formVersionLabel=version['version_label'],visitRevisionNo=visit['current_revision_no'],
               mappingVersion='hf-map/2.0' if form_row_contract(version) == 'v2' else 'hf-map/1.1-test',fields=fields,upstreamDecisionIds=ids,selectedPrescription=prescription,
-              observations=[_normalize_observation(o) for o in workflow['observations'] if o.get('fieldCode') in observation_codes],
+              observations=[_normalize_observation(o) for o in observations if o.get('fieldCode') in observation_codes],
               lists={k:_normalize_field_answer(k,fields.get(k,{'value_state':'unknown','value':None})) for k in LISTS})
     try:
         validate(snap,'inputSnapshot')
@@ -755,8 +784,9 @@ def get_fields(visitId:UUID,module:str,request:Request,response:Response,princip
         response.headers['ETag']='"'+str(workflow['row_version'])+'"'
         metadata=field_metadata(conn,visit)
         fields={k:{**v,'ownerModule':owner_for(k)} for k,v in workflow['fields'].items()}
+        observations = m2_form_observations(workflow) if module == 'm2' and read_form_contract(conn, visit['form_version_id']) == 'v2' else workflow['observations']
         return {'module':module,'rowVersion':workflow['row_version'],'fields':fields,
-                'fieldMetadata':metadata,'observations':workflow['observations']}
+                'fieldMetadata':metadata,'observations':observations}
 
 
 @router.put('/{visitId}/workflow/{module}/fields',operation_id='saveWorkflowFields')
