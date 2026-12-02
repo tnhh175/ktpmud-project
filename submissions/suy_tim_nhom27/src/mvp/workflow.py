@@ -958,11 +958,11 @@ def post_confirmations(visitId:UUID,body:WorkflowConfirmationRequest,request:Req
 
 
 M3_GROUPS = {
-    'ARNI_ACEI_ARB': ('ARNI / ACEI / ARB', 'raas'),
-    'beta_blocker': ('Chẹn beta', 'beta_blocker'),
-    'MRA': ('MRA', 'mra'),
-    'SGLT2i': ('SGLT2i', 'sglt2i'),
-    'loop_diuretic': ('Lợi tiểu quai', 'loop_diuretic'),
+    'ARNI_ACEI_ARB': 'raas',
+    'beta_blocker': 'beta_blocker',
+    'MRA': 'mra',
+    'SGLT2i': 'sglt2i',
+    'loop_diuretic': 'loop_diuretic',
 }
 
 
@@ -974,16 +974,12 @@ def m3_unselected_reasons(body, ai_output):
     reasons = {item.group: item.reason.strip() for item in body.unselectedReasons or []}
     if len(reasons) != len(body.unselectedReasons or []):
         raise problem('DUPLICATE_M3_REASON', 422, detail='Mỗi nhóm thuốc chỉ nhập một lý do không chọn.')
-    outstanding = {
-        group: label for group, (label, prescription_group) in M3_GROUPS.items()
+    return [
+        {'group': group, 'reason': reasons[group]}
+        for group, prescription_group in M3_GROUPS.items()
         if ai_output['nhom_thuoc'][group]['muc'] in ('Khuyến nghị', 'Cân nhắc')
-        and prescription_group not in selected
-    }
-    missing = [label for group, label in outstanding.items() if not reasons.get(group)]
-    if missing:
-        raise problem('M3_UNSELECTED_REASON_REQUIRED', 422,
-                      detail='Nhập lý do không chọn cho nhóm thuốc ' + ', '.join(missing) + '.')
-    return [{'group': group, 'reason': reasons[group]} for group in outstanding]
+        and prescription_group not in selected and reasons.get(group)
+    ]
 
 
 @router.post('/{visitId}/workflow/{module}/decision',operation_id='decideWorkflowModule')

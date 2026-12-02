@@ -3026,7 +3026,7 @@ paths:
                 - autoRunModules
                 additionalProperties: false
         '422':
-          description: M3_UNSELECTED_REASON_REQUIRED nếu thiếu lý do không chọn nhóm thuốc, hoặc lỗi kiểm tra quyết định.
+          description: Lỗi kiểm tra quyết định, bao gồm DUPLICATE_M3_REASON khi gửi nhiều lý do cho cùng nhóm thuốc.
           content:
             application/problem+json:
               schema:
@@ -7926,7 +7926,7 @@ components:
           title: Output
         unselectedReasons:
           $ref: ./schemas/hf-workflow-1.0.schema.json#/$defs/unselectedReasons
-          description: Required per recommended or considered group omitted from the selected M3 prescription.
+          description: Optional reasons for recommended or considered groups omitted from the selected M3 prescription.
         selectedPrescription:
           anyOf:
           - additionalProperties: true

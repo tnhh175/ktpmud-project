@@ -9174,7 +9174,6 @@
       if (mod === 'm3') {
         payload.selectedPrescription = wfSanitizePrescription(wf.selectedPrescription);
         payload.unselectedReasons = wfM3ReasonPayload(wf, payload.selectedPrescription);
-        if (!payload.unselectedReasons) return;
       }
       if (intent) payload.intent = intent;
       const receipt = await api.submitWorkflowDecision(wf.visitId, mod, payload, wf.data.rowVersion, makeIdempotencyKey('dec-ai-' + mod));
@@ -9251,7 +9250,6 @@
       if (mod === 'm3') {
         payload.selectedPrescription = wfSanitizePrescription(wf.selectedPrescription);
         payload.unselectedReasons = wfM3ReasonPayload(wf, payload.selectedPrescription);
-        if (!payload.unselectedReasons) return;
       }
       if (mod === 'm4') {
         payload.intent = 'finish_workflow';
@@ -9566,13 +9564,9 @@
   function wfM3ReasonPayload(wf, prescription) {
     const groups = wfM3OmittedGroups(wf, prescription);
     const reasons = wf.unselectedReasons || {};
-    const missing = groups.filter(function (group) { return !(reasons[group.key] || '').trim(); });
-    if (missing.length) {
-      wf.bannerError = 'Nhập lý do không chọn cho nhóm thuốc ' +
-        missing.map(function (group) { return group.label; }).join(', ') + '.';
-      return null;
-    }
-    return groups.map(function (group) { return { group: group.key, reason: reasons[group.key].trim() }; });
+    return groups.map(function (group) {
+      return { group: group.key, reason: (reasons[group.key] || '').trim() };
+    }).filter(function (item) { return item.reason; });
   }
 
   function renderM3ReasonControl(wf, group) {
@@ -9580,7 +9574,7 @@
       return g.key === group.key;
     })) return '';
     return '<label class="field"><span class="field__label">Lý do không chọn ' + esc(group.label) +
-      ' *</span><textarea class="textarea" maxlength="1000" rows="2" data-wf-unselected-reason="' +
+      ' (không bắt buộc)</span><textarea class="textarea" maxlength="1000" rows="2" data-wf-unselected-reason="' +
       esc(group.key) + '">' + esc((wf.unselectedReasons || {})[group.key] || '') + '</textarea></label>' +
       renderReasonPresets('m3-unselected', '[data-wf-unselected-reason="' + group.key + '"]');
   }
