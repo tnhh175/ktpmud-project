@@ -5179,7 +5179,8 @@ button {
   flex-wrap: wrap;
 }
 
-.wf-reuse-box__head {
+.wf-reuse-box__head,
+.wf-subblock__head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -5188,7 +5189,8 @@ button {
   margin-bottom: 8px;
 }
 
-.wf-reuse-box__head h4 {
+.wf-reuse-box__head h4,
+.wf-subblock__head h4 {
   margin: 0;
 }
 

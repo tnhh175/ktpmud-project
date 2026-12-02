@@ -9301,15 +9301,17 @@
     }
   }
 
-  function wfOpenFormForModule(mod, fieldCode) {
+  function wfOpenFormForModule(mod, fieldCode, sectionCode) {
     const wf = state.workflow;
     if (!wf.visitId) return;
-    state.encounter.pendingModuleFilter = mod || 'all';
-    if (fieldCode) {
-      const resolved = resolveFormFieldCode(wf.fieldMetadata, fieldCode);
-      state.encounter.highlightFieldCode = resolved;
-    } else {
-      state.encounter.highlightFieldCode = null;
+    const enc = state.encounter;
+    enc.pendingModuleFilter = mod || 'all';
+    enc.highlightFieldCode = fieldCode ? resolveFormFieldCode(wf.fieldMetadata, fieldCode) : null;
+    enc.scrollToSectionCode = sectionCode || null;
+    if (sectionCode) {
+      enc.activeSectionCode = sectionCode;
+      enc.fieldFilter = 'all';
+      enc.fieldSearch = '';
     }
     navigate('#/visits/' + wf.visitId, true);
   }
@@ -9842,6 +9844,11 @@
       const m2State = wf && wf.data && wf.data.modules && wf.data.modules.m2;
       const canEditResults = !readonlyPreview && m2State && !wf.isPharmacistView && !wf.runningModule &&
         !(wf.visit && wf.visit.status === 'confirmed') && (m2State.availableActions || []).includes('edit');
+      const canEnterResults = canEditResults && !wf.submittingAction && !wf.savingFields && proposed.length > 0 &&
+        (wf.formRes?.sections || []).some(function (section) {
+          return section.sectionCode === 'can_lam_sang' &&
+            (section.fields || []).some(function (field) { return field.isVisible && !field.isReadonly; });
+        });
       const prioCls = output.muc_uu_tien === 'Cấp cứu' ? 'error' : (output.muc_uu_tien === 'Trong 24 giờ' ? 'warn' : 'info');
       const renderRows = function (arr, badgeCls) {
         if (arr.length === 0) return '<p class="field__help">Không có mục nào.</p>';
@@ -9865,7 +9872,9 @@
           '<div class="wf-kpi-card"><div class="wf-kpi-card__label">Cân nhắc lợi ích / nguy cơ</div><div class="wf-kpi-card__sub">' + esc(wfStripTechnicalCodes(output.loi_ich_nguy_co || '—')) + '</div></div>' +
         '</div>' +
         '<div class="banner banner--info"><div class="banner__main">' + ICONS.shield + '<div><p class="banner__title">Lưu ý thủ thuật xâm lấn</p><p class="banner__desc">' + esc(wfStripTechnicalCodes(output.canh_bao_xam_lan || 'Không chỉ định thăm dò xâm lấn chỉ dựa trên tuổi đơn thuần.')) + '</p></div></div></div>' +
-        '<div class="wf-subblock"><h4>Đề xuất thực hiện (' + proposed.length + ')</h4>' + renderRows(proposed, 'info') + '</div>' +
+        '<div class="wf-subblock"><div class="wf-subblock__head"><h4>Đề xuất thực hiện (' + proposed.length + ')</h4>' +
+          (canEnterResults ? '<button type="button" class="btn btn--secondary btn--sm" data-wf-open-form-section="can_lam_sang">Nhập kết quả xét nghiệm</button>' : '') +
+          '</div>' + renderRows(proposed, 'info') + '</div>' +
         (withResults.length ? '<details class="wf-details"><summary>Xét nghiệm đã có kết quả (' + withResults.length + ')</summary>' +
           refRowsHtml + (canEditResults ? '<div class="wf-subblock"><button type="button" class="btn btn--secondary btn--sm" data-wf-action="edit" data-wf-module="m2">Chỉnh sửa trong biểu mẫu</button></div>' : '') +
           '</details>' : '') +
@@ -13895,6 +13904,12 @@
           render();
         }
       }
+      return;
+    }
+
+    const wfOpenFormSection = target.getAttribute('data-wf-open-form-section');
+    if (wfOpenFormSection) {
+      wfOpenFormForModule(null, null, wfOpenFormSection);
       return;
     }
 
