@@ -31,4 +31,9 @@
 
 - [FR06](../RTM.md#fr06) chỉ hiện thực một phần: TC03/PY15 H08 thật sự thử lưu/đọc kết quả hai trường xét nghiệm cùng giá trị, đơn vị, thời điểm; AI21 thử gợi ý M2 ở mức hàm. Chưa có y lệnh cận lâm sàng độc lập. [FR29](../RTM.md#fr29) chưa có quy trình phiên bản/ký kế hoạch điều trị đầy đủ.
 - NFR [mục 7 RTM](../RTM.md#rtm-nfr): ưu tiên yêu cầu an toàn/quyền (NFR01–03), truy vết (NFR05) và tái hiện (NFR13) có ca chọn lọc; NFR08 HTTP/tải chưa đo, NFR09 backup/restore chưa thử, NFR10/11 UI đa trình duyệt và khả năng tiếp cận chưa đủ. NFR12 nhập tệp thuộc mở rộng. Số đo micro M1–M4 không thay benchmark HTTP, 34 ca mock không thay thẩm định chuyên môn.
-- Ưu tiên kiểm thử thực sự tiếp theo: hai bác sĩ nhận đồng thời/rút–nhận (FR48–49), thao tác ngoài quyền trên yêu cầu trạng thái (FR51–52), finish khi thiếu quyết định/xác nhận M4 (FR53), wrapper Docker mới, rồi các biên giao diện và backup. Đây là **kế hoạch**, không đăng ký trạng thái PASS.
+- Ưu tiên kiểm thử tại mốc 15440d92 (trước kiểm chứng bổ sung cuối file): hai bác sĩ nhận đồng thời/rút–nhận (FR48–49), thao tác ngoài quyền trên yêu cầu trạng thái (FR51–52), finish khi thiếu quyết định/xác nhận M4 (FR53), wrapper Docker mới, rồi các biên giao diện và backup. Đây là **kế hoạch**, không đăng ký trạng thái PASS.
+
+
+### Kiểm chứng bổ sung 29/12 (sau mốc nền)
+
+[40/40 pytest local và độ bao phủ](test-coverage.md) trên nền `15440d92` + hai test; bổ sung FR48/49: hai yêu cầu nhận lượt được phát đồng thời, một HTTP 200 và một HTTP 409; rút trước khi nhận thành công, sau nhận bị 403. Không suy thành mọi trường hợp tranh chấp đã được thử. [Bổ sung quan trắc](observability.md) đo HTTP local bằng dữ liệu giả và kiểm chứng sao lưu/khôi phục DB thử riêng; không phải tải production. [Hai cải tiến UI theo góp ý](user-feedback.md) đã được thử bằng trình duyệt thực với dữ liệu giả, không thay việc nghiệm thu người dùng. Không sửa các kết quả H08/L29 cũ. [CI Docker](ci.md) chạy thành công trên mã cải tiến 8f0daa8.

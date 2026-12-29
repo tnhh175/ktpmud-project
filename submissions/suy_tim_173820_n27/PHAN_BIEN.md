@@ -16,6 +16,8 @@ Buổi demo có **5 người tham dự** (3 đại diện bệnh viện và 2 đ
 
 Các ý trong Phụ lục A là bản tóm tắt định tính của nhóm, không phải trích dẫn nguyên văn hay kết quả dùng thử có đo lường. Nhóm không tính tỷ lệ hài lòng, không suy rộng kết quả và không coi các đề xuất là đã triển khai hoặc nghiệm thu. Trạng thái của từng đề xuất được ghi trong [bảng cải tiến ở README](README.md#cải-tiến-từ-phản-hồi-người-dùng).
 
+**Bổ sung ngày 29/12/2026:** giữ nguyên số liệu và phương pháp buổi demo 05/12. Từ góp ý số 1 và 4, nhóm cập nhật giao diện tạo lượt khám và chu kỳ hàng chờ; kiểm thử nội bộ với dữ liệu giả tại [commit 8f0daa8](https://github.com/tnhh175/ktpmud-project/commit/8f0daa85bed8eb3212dac14009bfa78cb3dc9f59), xem [bằng chứng và phạm vi](docs/xuat-sac/user-feedback.md). Không có đợt khảo sát lại; ba ý còn lại là đề xuất.
+
 ## 3. Bản nộp chính thức và quan hệ với PR #39
 
 Nhóm xác nhận [PR #90](https://github.com/fossbk-spec/ktpmud-project/pull/90) là bản nộp chính thức của **Bài kiểm tra 3** cho HFCARE CS-2; [`submission.json`](submission.json) ghi đúng case study và mã nhóm. [PR #39](https://github.com/fossbk-spec/ktpmud-project/pull/39) là hồ sơ PC-2 May Day Sprint riêng, với [`source-ref.json`](https://github.com/Huy-duc-1211/ktpmud-project/blob/31e0c0c7374373091e825df13179854bdcedd771/submissions/may_day_sprint_173820_n27/source-ref.json) trỏ đến một kho mã và commit phát hành khác.

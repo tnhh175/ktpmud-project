@@ -55,7 +55,7 @@ Windows có thể dùng `py -3 scripts/run_demo_docker.py`. Cần cổng 8000 ch
 | Bác sĩ | `doctor_demo` | Terminal riêng ở lần chạy script (mật khẩu sinh tự động). |
 | Nhân viên y tế | `nurse_demo` | Terminal local; do script cấp riêng cho demo. |
 
-Lần đầu chạy demo mới, script chờ health và seed hồ sơ/lượt giả qua API, tên mẫu **SYNTHETIC HFCARE N27 DEMO**. Không ghi đè tiến trình khi chạy lại. Mật khẩu và khóa HMAC sinh riêng được giữ trong cấu hình local; không tự reset tài khoản/DB nếu thông tin đã đổi. Đã xác minh luồng bootstrap qua API trên môi trường local cách ly ngày 29/12; wrapper Docker chưa chạy trên máy này.
+Lần đầu chạy demo mới, script chờ health và seed hồ sơ/lượt giả qua API, tên mẫu **SYNTHETIC HFCARE N27 DEMO**. Không ghi đè tiến trình khi chạy lại. Mật khẩu và khóa HMAC sinh riêng được giữ trong cấu hình local; không tự reset tài khoản/DB nếu thông tin đã đổi. Đã xác minh luồng bootstrap qua API trên môi trường local cách ly ngày 29/12; wrapper Docker chưa chạy trên máy local đó. Bổ sung 29/12: [CI riêng](docs/xuat-sac/ci.md) xác minh khởi động Docker, health và ba vai trò ở mã 8f0daa8; không phải lần chạy mới trên máy thành viên.
 
 Dừng demo từ cùng thư mục checkout đã chạy, giữ nguyên dữ liệu local: `python scripts/run_demo_docker.py --stop`. Không dùng lại mật khẩu Railway cũ; ba tên đăng nhập demo giữ nguyên. Mật khẩu local được sinh ngẫu nhiên riêng lần bootstrap đầu tiên, lưu cùng cấu hình local và hiển thị tại terminal sau khi bootstrap thành công. Không xóa tệp cấu hình riêng nếu muốn mở lại CSDL đã tạo.
 
@@ -69,7 +69,7 @@ Từ cùng thư mục `src/`, chạy:
 python scripts/run_tests_docker.py
 ```
 
-Windows dùng `py -3 scripts/run_tests_docker.py`. Chạy ở Compose project kiểm thử tạm riêng, DB mới không mở cổng và không nối DB demo/bệnh viện; project được dọn sau khi test. Đã thực thi bộ pytest cùng mã nguồn trên local cách ly ngày 29/12: **20 passed, 1 cảnh báo deprecation, 26,52 giây**. Wrapper Docker chưa chạy do máy rà không có Docker. [Minh chứng mới 29/12](report/kiem-chung-bo-sung-2026-12-29.md) · [Minh chứng lịch sử 08/12](report/Test-Report-v1.md) (không cộng hai bộ kết quả).
+Windows dùng `py -3 scripts/run_tests_docker.py`. Chạy ở Compose project kiểm thử tạm riêng, DB mới không mở cổng và không nối DB demo/bệnh viện; project được dọn sau khi test. Đã thực thi bộ pytest cùng mã nguồn trên local cách ly ngày 29/12: **20 passed, 1 cảnh báo deprecation, 26,52 giây**. Wrapper Docker chưa chạy trong lần kiểm trực tiếp đó. Bổ sung 29/12: [CI riêng](docs/xuat-sac/ci.md) chạy Docker QA **40/40 passed** tại 8f0daa8, không cộng với kết quả local. [Minh chứng mới 29/12](report/kiem-chung-bo-sung-2026-12-29.md) · [Minh chứng lịch sử 08/12](report/Test-Report-v1.md) (không cộng hai bộ kết quả).
 
 ### 4.3. Cài trực tiếp (phương án thủ công)
 
@@ -118,9 +118,9 @@ node --check web/static-runtime.js
 | Vấn đề | Ảnh hưởng và xử lý |
 | --- | --- |
 | Railway đã đóng | Dịch vụ và thông tin truy cập cũ không còn hiệu lực theo xác nhận nhóm. Chạy local/Docker với mật khẩu mới sinh; video là phương án dự phòng. |
-| INT01 (08/12) | Preflight khác origin/cổng từ frontend tới API không chấp nhận Idempotency-Key. Dùng web do FastAPI phục vụ cùng origin (`127.0.0.1:8000`) cho demo; không mở CORS tùy tiện. Bản bổ sung cho phép đúng header Idempotency-Key theo hợp đồng; ca hồi quy origin hợp lệ/không hợp lệ đã đạt khi chạy local 29/12, chưa xác minh trên Docker/hosted. |
-| DOC-01 (08/12) | Xuất dữ liệu cần `HF_AI_HMAC_SECRET` và `HF_AI_KEY_VERSION`. Wrapper Docker mới cấp khóa ngẫu nhiên riêng cho demo. Lệnh thủ công cần HF_AI_HMAC_SECRET và HF_AI_KEY_VERSION; không dùng khóa thật/commit khóa. Chưa xác minh wrapper Docker. |
-| Khoảng trống kiểm thử | Chưa có đủ minh chứng cho hai bác sĩ nhận đồng thời, toàn bộ UI, khôi phục CSDL và toàn luồng M1–M4 qua HTTP. Demo từng vai trò, tránh dùng dữ liệu thật, không tuyên bố nghiệm thu toàn bộ. |
+| INT01 (08/12) | Preflight khác origin/cổng từ frontend tới API không chấp nhận Idempotency-Key. Dùng web do FastAPI phục vụ cùng origin (`127.0.0.1:8000`) cho demo; không mở CORS tùy tiện. Bản bổ sung cho phép đúng header Idempotency-Key theo hợp đồng; ca hồi quy origin hợp lệ/không hợp lệ đã đạt khi chạy local 29/12, bộ test bổ sung qua Docker CI tại 8f0daa8 cũng đạt; chưa xác minh môi trường hosted thực. |
+| DOC-01 (08/12) | Xuất dữ liệu cần `HF_AI_HMAC_SECRET` và `HF_AI_KEY_VERSION`. Wrapper Docker mới cấp khóa ngẫu nhiên riêng cho demo. Lệnh thủ công cần HF_AI_HMAC_SECRET và HF_AI_KEY_VERSION; không dùng khóa thật/commit khóa. Wrapper demo và QA đã xác minh bằng CI riêng tại 8f0daa8; chưa thử lại trên máy thành viên. |
+| Khoảng trống kiểm thử | Đã kiểm một ca hai bác sĩ nhận đồng thời và khôi phục DB local dữ liệu giả (29/12); chưa kiểm mọi tranh chấp, toàn bộ UI, khôi phục môi trường khác hoặc toàn luồng M1–M4 qua HTTP. Demo từng vai trò, tránh dùng dữ liệu thật, không tuyên bố nghiệm thu toàn bộ. |
 | Phạm vi | FR06/FR29 hiện thực một phần; HIS/LIS/PACS trực tiếp, ứng dụng bệnh nhân và thẩm định lâm sàng ở ngoài MVP. Bốn module chỉ mô phỏng, bác sĩ quyết định chuyên môn. |
 
 ## 5. Hướng phát triển Tuần 11–15
@@ -160,13 +160,15 @@ Xem [sửa lượt đã xác nhận · FR50](https://github.com/tnhh175/ktpmud-p
 
 #### Cải tiến từ phản hồi người dùng
 
-Các mục dưới đây là **thứ tự ưu tiên đề xuất** từ bảng góp ý ẩn danh trong [Báo cáo sản phẩm, Phụ lục A](<report/B%C3%A1o%20c%C3%A1o%20s%E1%BA%A3n%20ph%E1%BA%A9m.docx>). Phản hồi được nhóm tổng hợp sau buổi demo, không phải kết quả dùng thử. Chưa xác nhận các cải tiến đã triển khai hoặc được kiểm chứng lại.
+Các mục dưới đây là **thứ tự ưu tiên đề xuất** từ bảng góp ý ẩn danh trong [Báo cáo sản phẩm, Phụ lục A](<report/B%C3%A1o%20c%C3%A1o%20s%E1%BA%A3n%20ph%E1%BA%A9m.docx>). Phản hồi được nhóm tổng hợp sau buổi demo, không phải kết quả dùng thử. Tại mốc bổ sung 29/12/2026, hai cải tiến (ý 1 và 4) đã được triển khai và kiểm thử nội bộ bằng dữ liệu giả ở [commit 8f0daa8](https://github.com/tnhh175/ktpmud-project/commit/8f0daa85bed8eb3212dac14009bfa78cb3dc9f59); chưa có khách mời nghiệm thu lại. Xem [minh chứng](docs/xuat-sac/user-feedback.md).
 
 | Mã | Phản hồi ẩn danh và minh chứng | Cải tiến và yêu cầu liên quan | Ưu tiên và lý do | Người phụ trách | Tiêu chí nghiệm thu | Trạng thái |
 | --- | --- | --- | --- | --- | --- | --- |
 | CT-01 | Bác sĩ cần xem đầy đủ hồ sơ bệnh nhân mình phụ trách. | Bổ sung mục hồ sơ cho bác sĩ và quản trị viên, hiển thị theo quyền. | 1 — hỗ trợ tra cứu mà không mở rộng quyền ngoài phạm vi. | Chưa phân công | Bác sĩ xem được hồ sơ được giao và không xem được hồ sơ ngoài phạm vi. Quyền quản trị được kiểm tra riêng. | Đề xuất |
 | CT-02 | Kết quả lượt khám cần hiển thị trong hồ sơ sớm hơn. | Rút ngắn độ trễ cập nhật và giữ liên kết với đúng lượt khám. | 2 — giúp tra cứu kết quả kịp thời. | Chưa phân công | Đo thời gian từ khi có kết quả tới khi hồ sơ hiển thị; đối chiếu đúng bệnh nhân và lượt khám trước khi kết luận có cải thiện. | Đề xuất |
-| CT-03 | Không cần lựa chọn “Cấp cứu” trong loại lượt khám ở bước tiếp nhận được demo. | Bỏ lựa chọn này khỏi danh sách ở bước tiếp nhận, không đổi nhãn hoặc luồng khác. | 3 — làm rõ phạm vi luồng tiếp nhận. | Chưa phân công | Danh sách không còn lựa chọn này, và các loại lượt khám còn lại vẫn tạo lượt được. | Đề xuất |
+| CT-03 | Không cần lựa chọn “Cấp cứu” trong loại lượt khám ở bước tiếp nhận được demo. | Bỏ lựa chọn này khỏi danh sách ở bước tiếp nhận, không đổi nhãn hoặc luồng khác. | 3 — làm rõ phạm vi luồng tiếp nhận. | Nhóm N27 | UI tạo lượt ngoại trú không có Cấp cứu, Khám mới/Tái khám tạo qua HTTP thành công; giữ hồ sơ cũ. | Đã làm, kiểm thử nội bộ đạt |
+| CT-04 | Hàng chờ nên tự làm mới khoảng 3 giây. | Đặt chu kỳ 3 giây (nền mã 15 giây), không đổi API/logic nhận lượt. | Theo phản hồi 4, cải thiện thao tác. | Nhóm N27 | Kiểm poll, manual refresh, tránh chồng request, menu và cách ly phiên bằng dữ liệu giả. | Đã làm, kiểm thử nội bộ đạt; không phải SLA. |
+| CT-05 | Đề nghị chạy chung M1–M4. | Xem xét thao tác khởi chạy chung, giữ quyền và quyết định bác sĩ. | Cần phân tích phạm vi mô phỏng. | Chưa phân công | Cần thiết kế và kiểm chứng riêng. | Đề xuất |
 
 #### Lộ trình kỹ thuật sau tuần 15
 
@@ -174,8 +176,8 @@ Các mục dưới đây là **thứ tự ưu tiên đề xuất** từ bảng g
 
 | Mức nghiệp vụ | Việc còn mở và căn cứ | Điều kiện để đóng việc |
 | --- | --- | --- |
-| P1 | Kiểm tra hai bác sĩ cùng nhận một lượt. [US-039](https://github.com/tnhh175/ktpmud-project/blob/e5317721d05ea4218af24b551974e8434bafdc06/submissions/suy_tim_173820_n27/docs/user-stories.md#us-039) · [BDD55](https://github.com/tnhh175/ktpmud-project/blob/e5317721d05ea4218af24b551974e8434bafdc06/submissions/suy_tim_173820_n27/docs/user-stories.md#bdd55) | Hai yêu cầu đồng thời chỉ tạo một phân công. Yêu cầu còn lại nhận thông báo xung đột. |
-| P1 | Thử khôi phục trên CSDL riêng. [US-035](https://github.com/tnhh175/ktpmud-project/blob/e5317721d05ea4218af24b551974e8434bafdc06/submissions/suy_tim_173820_n27/docs/user-stories.md#us-035) · [NFR09](https://github.com/tnhh175/ktpmud-project/blob/e5317721d05ea4218af24b551974e8434bafdc06/submissions/suy_tim_173820_n27/docs/RTM.md#nfr09) | Đối chiếu được dữ liệu, phiên bản mẫu, quyền và các tệp cần thiết sau khôi phục. |
+| P1 | Kiểm tra hai bác sĩ cùng nhận một lượt (đã chạy thêm ca HTTP với yêu cầu phát đồng thời ngày 29/12, kết quả một 200 và một 409; xem [kiểm thử](docs/xuat-sac/test-coverage.md), chưa thử mọi lịch tranh chấp). [US-039](https://github.com/tnhh175/ktpmud-project/blob/e5317721d05ea4218af24b551974e8434bafdc06/submissions/suy_tim_173820_n27/docs/user-stories.md#us-039) · [BDD55](https://github.com/tnhh175/ktpmud-project/blob/e5317721d05ea4218af24b551974e8434bafdc06/submissions/suy_tim_173820_n27/docs/user-stories.md#bdd55) | Hai yêu cầu đồng thời chỉ tạo một phân công. Yêu cầu còn lại nhận thông báo xung đột. |
+| P1 | Thử khôi phục trên CSDL riêng (đã thử 29/12 với DB local dữ liệu giả; xem [quan trắc](docs/xuat-sac/observability.md)). [US-035](https://github.com/tnhh175/ktpmud-project/blob/e5317721d05ea4218af24b551974e8434bafdc06/submissions/suy_tim_173820_n27/docs/user-stories.md#us-035) · [NFR09](https://github.com/tnhh175/ktpmud-project/blob/e5317721d05ea4218af24b551974e8434bafdc06/submissions/suy_tim_173820_n27/docs/RTM.md#nfr09) | Đối chiếu được dữ liệu, phiên bản mẫu, quyền và các tệp cần thiết sau khôi phục. |
 | P1 | Thử toàn luồng M1–M4 qua API. [US-043](https://github.com/tnhh175/ktpmud-project/blob/e5317721d05ea4218af24b551974e8434bafdc06/submissions/suy_tim_173820_n27/docs/user-stories.md#us-043) · [BDD60](https://github.com/tnhh175/ktpmud-project/blob/e5317721d05ea4218af24b551974e8434bafdc06/submissions/suy_tim_173820_n27/docs/user-stories.md#bdd60) · [BDD61](https://github.com/tnhh175/ktpmud-project/blob/e5317721d05ea4218af24b551974e8434bafdc06/submissions/suy_tim_173820_n27/docs/user-stories.md#bdd61) | Chỉ ghi hoàn tất khi đủ điều kiện. Xác nhận lượt riêng không tự chuyển cả bốn mô-đun sang hoàn tất. |
 | P2 | Kiểm tra đánh giá lại sau khi sửa dữ liệu. [US-016](https://github.com/tnhh175/ktpmud-project/blob/e5317721d05ea4218af24b551974e8434bafdc06/submissions/suy_tim_173820_n27/docs/user-stories.md#us-016) · [BDD24](https://github.com/tnhh175/ktpmud-project/blob/e5317721d05ea4218af24b551974e8434bafdc06/submissions/suy_tim_173820_n27/docs/user-stories.md#bdd24) | Tạo lần chạy mới, giữ kết quả cũ và đánh dấu lần cần xem lại. |
 
@@ -189,4 +191,4 @@ Hai chức năng [y lệnh cận lâm sàng độc lập](https://github.com/tnh
 
 ## 7. Hồ sơ bổ sung mức Xuất sắc (29/12/2026)
 
-Xem [mục lục minh chứng năm hạng mục 1, 2, 3, 5, 8](docs/xuat-sac/README.md), [ADR](docs/adr/README.md), [RTM đầy đủ](docs/RTM.md), [đối chiếu ERD](docs/xuat-sac/erd-verify.md), [kiểm hợp đồng OpenAPI](docs/xuat-sac/api-contract-verify.md), [OWASP/RBAC](docs/xuat-sac/security-rbac.md) và [đối chiếu AI](docs/xuat-sac/ai-evidence.md). Giữ nguyên mốc chấm/lịch sử minh chứng đã ghi; kết quả bổ sung có phiên bản và môi trường riêng. Không coi lần kiểm thử local là Docker/CI hay đánh đồng mô phỏng với nghiệm thu lâm sàng.
+Xem [mục lục minh chứng các hạng mục Xuất sắc](docs/xuat-sac/README.md), [ADR](docs/adr/README.md), [RTM đầy đủ](docs/RTM.md), [đối chiếu ERD](docs/xuat-sac/erd-verify.md), [kiểm hợp đồng OpenAPI](docs/xuat-sac/api-contract-verify.md), [OWASP/RBAC](docs/xuat-sac/security-rbac.md) và [đối chiếu AI](docs/xuat-sac/ai-evidence.md), [kiểm thử và coverage](docs/xuat-sac/test-coverage.md), [CI](docs/xuat-sac/ci.md), [quan trắc](docs/xuat-sac/observability.md), [phản hồi định tính](docs/xuat-sac/user-feedback.md). Giữ nguyên mốc chấm/lịch sử minh chứng đã ghi; kết quả bổ sung có phiên bản và môi trường riêng. Không coi lần kiểm thử local là Docker/CI hay đánh đồng mô phỏng với nghiệm thu lâm sàng.

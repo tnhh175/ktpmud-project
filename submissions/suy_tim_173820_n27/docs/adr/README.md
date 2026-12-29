@@ -26,7 +26,7 @@ C1–C3 đáp ứng góc nhìn được yêu cầu; C4 mức mã nguồn chỉ l
 | ID | Quyết định được ghi nhận trong mã | Tình trạng xác minh |
 |---|---|---|
 | [ADR-001](#adr-001) | Ghim phiên bản biểu mẫu theo lượt khám | Có hiện thực; các ca phiên bản đã chọn có bằng chứng |
-| [ADR-002](#adr-002) | Nhận lượt bằng cập nhật có điều kiện trong PostgreSQL | Có hiện thực; claim đơn và biên quyền có bằng chứng, chưa thử đồng thời hai yêu cầu |
+| [ADR-002](#adr-002) | Nhận lượt bằng cập nhật có điều kiện trong PostgreSQL | Có hiện thực; claim đơn và biên quyền có bằng chứng, chưa thử đồng thời tại mốc 15440d92; xem bổ sung 29/12 cuối file |
 | [ADR-003](#adr-003) | Lưu snapshot xác nhận bất biến; bản sửa mở lại lượt | Có hiện thực; ca sửa/xác nhận lại đã chọn có bằng chứng |
 | [ADR-004](#adr-004) | Chạy luật mô phỏng nội bộ, lưu quyết định bác sĩ riêng | Có hiện thực mô phỏng; hồi quy kỹ thuật, chưa thẩm định lâm sàng hoặc phủ đầy đủ HTTP/UI |
 | [ADR-005](#adr-005) | Ưu tiên nhập tay, dùng Excel làm tài liệu đối chiếu trường; nhập tệp HIS thuộc mở rộng | Quyết định phạm vi đã ghi nhận; có minh chứng nhập tay và dữ liệu giả; không coi upload/import HIS đã chạy |
@@ -97,7 +97,7 @@ Hàng chờ truy vấn trạng thái `waiting`. API nhận lượt kiểm quyề
 
 ### Hệ quả và giới hạn
 
-Theo thiết kế, yêu cầu đến sau không ghi đè lượt đã nhận; giao diện vẫn có thể cũ nên phải xử lý 409/tải lại. Quyền được kiểm ở máy chủ, không dựa riêng vào nút trên UI. Chưa chứng minh hai bác sĩ claim đồng thời; không bao hàm hội chẩn hay phân công dài hạn.
+Theo thiết kế, yêu cầu đến sau không ghi đè lượt đã nhận; giao diện vẫn có thể cũ nên phải xử lý 409/tải lại. Quyền được kiểm ở máy chủ, không dựa riêng vào nút trên UI. Tại mốc lập ADR chưa chứng minh hai bác sĩ claim đồng thời; xem bổ sung 29/12 ở cuối file; không bao hàm hội chẩn hay phân công dài hạn.
 
 ### Minh chứng
 
@@ -196,3 +196,8 @@ Luồng từ tiếp nhận đến xác nhận không chờ file. Đối chiếu 
 ### Minh chứng
 
 [UML PR #3](https://github.com/tnhh175/ktpmud-project/pull/3) có luồng nhập tay và nhận tệp riêng; [PR #4](https://github.com/tnhh175/ktpmud-project/pull/4) ghi rõ gateway stub. [SRS 7581fef L105](https://github.com/tnhh175/ktpmud-project/blob/7581fef7bcf12ac61a3b373d87554657558a15fa/submissions/suy_tim_173820_n27/docs/SRS.md#L105) và [L141–149](https://github.com/tnhh175/ktpmud-project/blob/7581fef7bcf12ac61a3b373d87554657558a15fa/submissions/suy_tim_173820_n27/docs/SRS.md#L141-L149) tách FR08–15 mở rộng và FR54 MVP. [FR05](../RTM.md#fr05) · [FR08](../RTM.md#fr08) · [FR54](../RTM.md#fr54). [TC02](../../src/tests/test_mvp_e2e.py#L379-L436)/[TC03](../../src/tests/test_mvp_e2e.py#L437-L482) có PY14/PY15 đạt ngày 08/12; [29/12](../../report/kiem-chung-bo-sung-2026-12-29.md) bootstrap synthetic nhập dữ liệu, gửi/nhận lượt; không chứng minh nhập tệp HIS.
+
+
+### Bổ sung kiểm chứng ADR-002 ngày 29/12 (sau mốc lập ban đầu)
+
+[Ca kiểm thử tranh chấp nhận/rút lượt](../xuat-sac/test-coverage.md) trên nền `15440d92` + hai test mới đã phát hai yêu cầu nhận lượt đồng thời trong PostgreSQL QA riêng: một HTTP 200 và một HTTP 409; rút trước nhận đạt, sau nhận bị chặn 403. Không thay quyết định kiến trúc, mốc lịch sử hoặc khẳng định mọi race đã được thử.

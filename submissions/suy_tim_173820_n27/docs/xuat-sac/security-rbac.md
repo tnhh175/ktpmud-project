@@ -65,3 +65,8 @@ P = cấp mặc định, protected; ✓ = cấp mặc định, chỉnh được;
 Các ca đạt 08/12 trên `7581fef` và thuộc bộ 20/20 pytest chạy ngày 29/12 local trên bản vá nền `f81b338`. Không cộng hai lần, không tự ghi PASS cho cấp/thu hồi quyền động, toàn bộ IDOR, Docker hoặc hosted tại `ed9271d`. Đề xuất thử thêm: cấp/thu hồi một quyền ○, thử sửa protected và cấp ngoài eligible (422), dùng NVYT gọi trực tiếp admin/workflow API; chỉ cập nhật trạng thái sau khi chạy thật với DB giả riêng.
 
 Bằng chứng: [PR #90](https://github.com/fossbk-spec/ktpmud-project/pull/90), [JSON 08/12](../../report/evidence/ket-qua-kiem-thu-2026-12-08.json), [bằng chứng local 29/12](../../report/kiem-chung-bo-sung-2026-12-29.md).
+
+
+### Bổ sung sau kiểm chứng ngày 29/12
+
+[Kiểm thử mới](test-coverage.md) bổ sung ca tranh chấp hai bác sĩ nhận một lượt (một 200/một 409), rút lượt và kiểm giới hạn quyền. [Cải tiến hàng chờ](user-feedback.md) kiểm soát cache theo phiên, không áp dụng phản hồi của tài khoản trước khi chuyển phiên; đã kiểm thử Node và trình duyệt với dữ liệu giả. Không suy rộng thành kiểm thử toàn bộ IDOR/quyền động hoặc chứng nhận bảo mật.

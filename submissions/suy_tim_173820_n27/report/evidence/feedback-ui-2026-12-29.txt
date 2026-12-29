@@ -1,0 +1,15 @@
+Source integrated frontend patch SHA256=1f0b3d1053789de9693f8c5349663daf5425f3f154bcd1820003f3777bc09969
+Isolated loopback app: Debian13 / Python3.12.16 / PostgreSQL17.12; real Chromium headless-shell Chromium 156.0.8078.159 / Playwright; synthetic fixture only; no Docker.
+Fresh PostgreSQL init.sql: PASS
+Actual HTTP health, login all three generated roles and synthetic intake bootstrap: PASS
+Claim isolated synthetic seed to establish empty queue: PASS
+queue_browser_smoke.cjs: exit 0
+PASS queue UI: actual poll observed 3272 ms; both labels 3s; held response >3.5s; manual refresh waits then fetches; maximum pending GET=1.
+PASS queue UI: account menu node/focus retained ≥6.5s and ≥2 actual poll requests; new synthetic row deferred while menu open, appears after close without manual reload.
+PASS queue UI: held real response after route exit cannot rerender queue or trigger later GET.
+PASS queue UI: logout stopped polling; previous queue item not visible during next login held response; new empty queue renders; no page errors.
+
+web_mvp_intake_visit_type_review.cjs: exit 0
+PASS intake browser: applicable Khám mới/Tái khám only; stale choice rejected; both create through HTTP; legacy acute record and display remain intact.
+
+App and isolated synthetic PostgreSQL stopped; temporary DB/credentials removed.

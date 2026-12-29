@@ -1,0 +1,139 @@
+name: HFCARE N27 - isolated Docker QA
+on:
+  push:
+    branches: ["ci/hfcare-n27"]
+permissions:
+  contents: read
+concurrency:
+  group: hfcare-n27-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  qa-and-image:
+    if: github.repository == 'tnhh175/ktpmud-project'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      N27_SUBMISSION_SHA: "8f0daa85bed8eb3212dac14009bfa78cb3dc9f59"
+      N27_PATH: submissions/suy_tim_173820_n27
+    defaults:
+      run:
+        shell: bash
+        working-directory: submissions/suy_tim_173820_n27/src
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Verify exact submission ancestor and tree
+        working-directory: .
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/hfcare-n27-ci"
+          evidence="$RUNNER_TEMP/hfcare-n27-ci/verification.txt"
+          test "$(git rev-parse HEAD^)" = "$N27_SUBMISSION_SHA"
+          src_tree="$(git rev-parse "$N27_SUBMISSION_SHA:$N27_PATH/src")"
+          submission_tree="$(git rev-parse "$N27_SUBMISSION_SHA:$N27_PATH")"
+          test "$submission_tree" = "$(git rev-parse "HEAD:$N27_PATH")"
+          test "$src_tree" = "$(git rev-parse "HEAD:$N27_PATH/src")"
+          {
+            printf 'Submission_commit=%s\n' "$N27_SUBMISSION_SHA"
+            printf 'Workflow_commit=%s\n' "$GITHUB_SHA"
+            printf 'Submission_tree=%s\nSource_tree=%s\n' "$submission_tree" "$src_tree"
+            echo 'Verified: exact submission tree; only branch-specific workflow may differ.'
+          } | tee "$evidence"
+
+      - name: Docker version
+        run: |
+          set -euo pipefail
+          docker version --format 'Docker client={{.Client.Version}} server={{.Server.Version}}'
+          docker compose version
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+
+      - name: Frontend regression without real data
+        run: |
+          set -euo pipefail
+          node --check web/app.js
+          node tests/web_mvp_intake_visit_type_vm.cjs
+          node tests/web_mvp_queue_refresh_regression.cjs
+          node tests/web_mvp_queue_session_regression.cjs
+          printf '%s\n' 'Frontend_Node_regressions=PASS (mocked DOM/API and timers)' | tee -a "$RUNNER_TEMP/hfcare-n27-ci/verification.txt"
+
+      - name: Run one-command synthetic PostgreSQL Docker QA
+        run: |
+          set -euo pipefail
+          umask 077
+          log="$(mktemp)"
+          trap 'rm -f "$log"' EXIT
+          if python3 scripts/run_tests_docker.py >"$log" 2>&1; then
+            status=0
+          else
+            status=$?
+          fi
+          # Publish only numeric pytest counts and command status, never raw logs.
+          python3 - "$log" "$status" <<'PY' | tee -a "$RUNNER_TEMP/hfcare-n27-ci/verification.txt"
+          import re
+          import sys
+          from pathlib import Path
+          raw = Path(sys.argv[1]).read_text(errors="replace")
+          raw = re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", raw)
+          groups = []
+          for line in raw.splitlines():
+              counts = re.findall(r"\b(\d+)\s+(passed|failed|errors?|skipped|warnings?|xfailed|xpassed|deselected)\b", line)
+              if counts and re.search(r"\bin\s+\d+(?:\.\d+)?s\b", line):
+                  groups = counts
+          print("Docker_QA_exit=" + str(int(sys.argv[2])))
+          print("Docker_QA_pytest=" + (", ".join(f"{n} {kind}" for n, kind in groups) or "summary unavailable"))
+          PY
+          rm -f "$log"
+          test "$status" -eq 0
+
+      - name: Build production image without publishing
+        run: |
+          set -euo pipefail
+          umask 077
+          log="$(mktemp)"
+          trap 'rm -f "$log"' EXIT
+          if docker build --tag hfcare-n27:ci --file Dockerfile . >"$log" 2>&1; then
+            printf '%s\n' 'Production_image_build=PASS (not published)' | tee -a "$RUNNER_TEMP/hfcare-n27-ci/verification.txt"
+          else
+            printf '%s\n' 'Production_image_build=FAIL (raw output withheld)' | tee -a "$RUNNER_TEMP/hfcare-n27-ci/verification.txt"
+            exit 1
+          fi
+
+      - name: Smoke test one-command local demo without printing credentials
+        run: |
+          set -euo pipefail
+          umask 077
+          log="$(mktemp)"
+          export HOME="$RUNNER_TEMP/n27-demo-home"
+          mkdir -m 700 -p "$HOME"
+          cleanup() {
+            python3 scripts/run_demo_docker.py --stop >>"$log" 2>&1 || true
+            rm -f "$log"
+            rm -rf "$HOME"
+          }
+          trap cleanup EXIT
+          if ! python3 scripts/run_demo_docker.py >"$log" 2>&1; then
+            printf '%s\n' 'Local_demo_bootstrap=FAIL (raw log withheld)' | tee -a "$RUNNER_TEMP/hfcare-n27-ci/verification.txt"
+            exit 1
+          fi
+          # The entrypoint itself verifies bootstrap, 3 demo roles and synthetic case.
+          grep -q 'app + DB healthy; all three demo roles verified' "$log"
+          grep -q 'Synthetic demo visit:' "$log"
+          curl --fail --silent --show-error http://127.0.0.1:8000/api/v1/health | python3 -c 'import json,sys; r=json.load(sys.stdin); assert r == {"status":"ok","persistence":"postgres"}'
+          curl --fail --silent --show-error --output /dev/null http://127.0.0.1:8000/
+          printf '%s\n' 'Local_demo_bootstrap=PASS (3 synthetic roles, seed, DB health, HTTP 200)' | tee -a "$RUNNER_TEMP/hfcare-n27-ci/verification.txt"
+
+      - name: Save sanitized evidence only
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: hfcare-n27-ci-verification
+          path: ${{ runner.temp }}/hfcare-n27-ci/verification.txt
+          if-no-files-found: warn
+          retention-days: 14

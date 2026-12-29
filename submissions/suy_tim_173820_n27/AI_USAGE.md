@@ -158,3 +158,8 @@ Ba ví dụ trên được rút ra từ nhật ký hiện có; không quy kết 
 ## 7. Đối chiếu tiêu chí Xuất sắc với commit và kết quả kiểm chứng
 
 Xem [phụ lục đối chiếu AI và minh chứng](docs/xuat-sac/ai-evidence.md): các điều chỉnh ghi nhận trong trao đổi ngày 19/10 (tiêu chí nghiệm thu), 23/10 (phân biệt Excel/HIS với capture web), 19/11 (nhập trực tiếp, đối chiếu Excel), cách xử lý số 0, và đợt kỹ thuật 29/12. [PR nội bộ #8](https://github.com/tnhh175/ktpmud-project/pull/8) xác nhận nhật ký theo thành viên đã đi qua quy trình PR. Phép kiểm tĩnh 87/87 ô quyền, 20/20 pytest local trước đó và 23/23 pytest local sau bổ sung đặc tả là các phép kiểm khác nhau; không cộng mẫu số, không xác nhận độ đúng lâm sàng. Git chứng minh file/mốc thay đổi, không tự chứng minh tác giả AI hoặc mọi người đã duyệt; chỉ nêu điều có nhật ký/kiểm chứng.
+
+
+## 8. Bổ sung kiểm thử, vận hành và cải tiến từ góp ý (29/12/2026)
+
+Nhóm sử dụng ChatGPT/Codex hỗ trợ rà mã, bổ sung test có giá trị, đo coverage và quan trắc local, chuẩn hóa hồ sơ; người phụ trách nhóm chọn hai cải tiến số 1, 4 từ góp ý đã ghi. Các số liệu và test được thực thi trên dữ liệu synthetic, không sửa quy tắc lâm sàng; xem [kiểm thử/coverage](docs/xuat-sac/test-coverage.md), [quan trắc](docs/xuat-sac/observability.md), [phản hồi](docs/xuat-sac/user-feedback.md). Sáu lượt rà phát hiện tình huống refresh gây render thừa, kết quả refresh thủ công có thể bị bỏ, cache giữa phiên; đã kiểm chứng lại sau sửa. Không coi AI là người xác nhận chuyên môn hoặc giả lập khảo sát. N_form=0, năm ý định tính không phải N=5 phiếu.

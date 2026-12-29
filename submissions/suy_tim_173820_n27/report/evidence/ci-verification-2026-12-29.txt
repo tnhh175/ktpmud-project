@@ -1,0 +1,11 @@
+Trích đúng các dòng kết quả an toàn từ GitHub Actions run 52502363378; không phải log thô.
+2026-12-29T10:36:22.2726204Z Submission_commit=8f0daa85bed8eb3212dac14009bfa78cb3dc9f59
+2026-12-29T10:36:22.2726682Z Workflow_commit=3aa08ce85e88e737c0f227beae895e0bd9af770e
+2026-12-29T10:36:22.2727823Z Verified: exact submission tree; only branch-specific workflow may differ.
+2026-12-29T10:36:26.4283614Z Frontend_Node_regressions=PASS (mocked DOM/API and timers)
+2026-12-29T10:37:21.7123942Z Docker_QA_exit=0
+2026-12-29T10:37:21.7124407Z Docker_QA_pytest=40 passed, 1 warning
+2026-12-29T10:37:30.7665619Z Production_image_build=PASS (not published)
+2026-12-29T10:37:38.5043314Z Local_demo_bootstrap=PASS (3 synthetic roles, seed, DB health, HTTP 200)
+Submission_tree=61f6cd2854a4ed50987545a533f7b994ff34426c
+Source_tree=fcaa2849ed0d6028fd70ec4d62480d33cb6d92e9

@@ -1,0 +1,1 @@
+PASS static: sequential typing, decimals, middle editing, backspace, zero/empty, live BMI and saved values

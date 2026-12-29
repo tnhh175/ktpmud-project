@@ -1,0 +1,392 @@
+{
+  "commit_runtime_verified": "15440d92efc00011658da5f91d50723c064368c2",
+  "git_blob_match_count": 45,
+  "environment": {
+    "os": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "python": "Python 3.12.16",
+    "postgresql": "postgres (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)",
+    "cpus_visible": 9,
+    "dependencies": {
+      "fastapi": "0.141.1",
+      "uvicorn": "0.54.0",
+      "psycopg": "3.3.6",
+      "PyYAML": "6.0.3"
+    }
+  },
+  "time_zone": "+07:00",
+  "measurement_start": "2026-12-29T17:24:23.650+07:00",
+  "measurement_end": "2026-12-29T17:24:24.256+07:00",
+  "setup": {
+    "synthetic_bootstrap": {
+      "created": true,
+      "status": "waiting"
+    },
+    "transport": "Single process client; sequential loopback HTTP, no proxy. Elapsed time from request start until response body read (includes connection setup, HTTP transfer and server handling; excludes client JSON parse/validation and warm-up). Check response status/body separately. No concurrency; authentication requests not in timed sample."
+  },
+  "metric_results": {
+    "health": {
+      "method": "GET",
+      "path": "/api/v1/health",
+      "warmup_excluded": 5,
+      "N": 30,
+      "success": 30,
+      "errors": 0,
+      "mean_ms": 2.218,
+      "median_ms": 2.073,
+      "p95_nearest_rank_ms": 3.346,
+      "min_ms": 1.563,
+      "max_ms": 3.668
+    },
+    "queue": {
+      "method": "GET",
+      "path": "/api/v1/visit-queue?pageSize=20",
+      "warmup_excluded": 5,
+      "N": 30,
+      "success": 30,
+      "errors": 0,
+      "mean_ms": 6.452,
+      "median_ms": 6.058,
+      "p95_nearest_rank_ms": 9.344,
+      "min_ms": 4.939,
+      "max_ms": 11.485
+    },
+    "patients": {
+      "method": "GET",
+      "path": "/api/v1/patients?pageSize=20",
+      "warmup_excluded": 5,
+      "N": 30,
+      "success": 30,
+      "errors": 0,
+      "mean_ms": 8.247,
+      "median_ms": 6.761,
+      "p95_nearest_rank_ms": 21.318,
+      "min_ms": 4.11,
+      "max_ms": 21.65
+    }
+  },
+  "requests_measured": 90,
+  "errors_measured": 0,
+  "health_check": {
+    "before": {
+      "status": 200,
+      "body": {
+        "status": "ok",
+        "persistence": "postgres"
+      }
+    },
+    "db_stopped": {
+      "status": 503,
+      "code": "DATABASE_UNAVAILABLE",
+      "content_type": "application/problem+json",
+      "elapsed_ms": 3.983
+    },
+    "after_restart": {
+      "status": 200,
+      "body": {
+        "status": "ok",
+        "persistence": "postgres"
+      },
+      "elapsed_ms": 13.703
+    }
+  },
+  "backup_restore": {
+    "tool": "pg_dump --format=custom; pg_restore --exit-on-error into new database in the isolated cluster",
+    "dump_bytes": 177295,
+    "dump_ms": 123.709,
+    "restore_ms": 225.023,
+    "counts_before": {
+      "patients": 1,
+      "visits": 1,
+      "demo_patient": 1,
+      "waiting": 1,
+      "users": 3,
+      "forms": 1,
+      "values": 5,
+      "audit_events": 17
+    },
+    "counts_restored": {
+      "patients": 1,
+      "visits": 1,
+      "demo_patient": 1,
+      "waiting": 1,
+      "users": 3,
+      "forms": 1,
+      "values": 5,
+      "audit_events": 17
+    },
+    "counts_equal": true,
+    "synthetic_visit_fingerprint_equal": true,
+    "dump_not_in_artifacts": true
+  },
+  "safe_server_access_log_samples": [
+    "INFO:     [loopback] - \"GET /api/v1/health HTTP/1.1\" 200 OK",
+    "INFO:     [loopback] - \"GET /api/v1/visit-queue?pageSize=20 HTTP/1.1\" 200 OK",
+    "INFO:     [loopback] - \"GET /health HTTP/1.1\" 200 OK",
+    "INFO:     [loopback] - \"GET /api/v1/health HTTP/1.1\" 503 Service Unavailable"
+  ],
+  "safe_audit_examples_no_identifiers": [
+    {
+      "timestamp": "2026-12-29T17:24:20.584463+07:00",
+      "action": "login",
+      "outcome": "success"
+    },
+    {
+      "timestamp": "2026-12-29T17:24:20.532208+07:00",
+      "action": "login",
+      "outcome": "success"
+    },
+    {
+      "timestamp": "2026-12-29T17:24:20.452971+07:00",
+      "action": "visit_submit",
+      "outcome": "success"
+    },
+    {
+      "timestamp": "2026-12-29T17:24:19.887855+07:00",
+      "action": "visit_create",
+      "outcome": "success"
+    },
+    {
+      "timestamp": "2026-12-29T17:24:19.834732+07:00",
+      "action": "patient_create",
+      "outcome": "success"
+    },
+    {
+      "timestamp": "2026-12-29T17:24:19.700023+07:00",
+      "action": "login",
+      "outcome": "success"
+    }
+  ],
+  "limits": [
+    "local synthetic dataset one patient/one visit; no Docker/Railway/p95 SLA or load test",
+    "no persistent or hosted monitoring; no full recovery drill, production retention, PITR, or restore of application-side secrets",
+    "no patient data or credentials in exported evidence"
+  ],
+  "runtime_git_blob_sha1_checks": [
+    {
+      "path": "src/api/openapi.yaml",
+      "git_blob_sha1": "9bd9837c13a65e310d30cadbfe16c8824c5ac124",
+      "match": true
+    },
+    {
+      "path": "src/database/init.sql",
+      "git_blob_sha1": "2541953cd2cc75a6cdee92205c97f13d9b2760c6",
+      "match": true
+    },
+    {
+      "path": "src/requirements.txt",
+      "git_blob_sha1": "3e929db983067626e02d28a01d7dcd0ecc4a0fae",
+      "match": true
+    },
+    {
+      "path": "src/scripts/build_pages.py",
+      "git_blob_sha1": "07c844e81330e04a654d62782f7f8d27ede5a1c4",
+      "match": true
+    },
+    {
+      "path": "src/scripts/demo_seed.py",
+      "git_blob_sha1": "48b32ec289457bad24844298e094807c697035a3",
+      "match": true
+    },
+    {
+      "path": "src/scripts/run_demo_docker.py",
+      "git_blob_sha1": "7ac53dc906ab4eec6fc3bcb63a1c742039f3d69f",
+      "match": true
+    },
+    {
+      "path": "src/scripts/run_mvp.py",
+      "git_blob_sha1": "5b75b4e4d388185f2f64a52395c25f2532bfd8bc",
+      "match": true
+    },
+    {
+      "path": "src/scripts/run_tests_docker.py",
+      "git_blob_sha1": "f3adb2bb065e688417f4a4c9286055e5cc864575",
+      "match": true
+    },
+    {
+      "path": "src/src/__init__.py",
+      "git_blob_sha1": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "match": true
+    },
+    {
+      "path": "src/src/mvp/__init__.py",
+      "git_blob_sha1": "1fd1501a6779e1484155dd408dc8385e802ba1f8",
+      "match": true
+    },
+    {
+      "path": "src/src/mvp/admin.py",
+      "git_blob_sha1": "9d11fe0780adc19b736b6f00e7e9a408f10559f5",
+      "match": true
+    },
+    {
+      "path": "src/src/mvp/app.py",
+      "git_blob_sha1": "a596a74912c2c1a0dd9fda3cc9967549e34533ff",
+      "match": true
+    },
+    {
+      "path": "src/src/mvp/assets/mock_ai_rules.json",
+      "git_blob_sha1": "d60ea1774758f8eb5d5a2131603d3388164c5da1",
+      "match": true
+    },
+    {
+      "path": "src/src/mvp/audit.py",
+      "git_blob_sha1": "d229e31881cf6ea8504d395c488fe5672781a33a",
+      "match": true
+    },
+    {
+      "path": "src/src/mvp/auth.py",
+      "git_blob_sha1": "0dceeced3cfb6b5f0c01109962e34ceb5c562488",
+      "match": true
+    },
+    {
+      "path": "src/src/mvp/care.py",
+      "git_blob_sha1": "92f0f5cc440d455ddbf9d450dd85fd0f414be406",
+      "match": true
+    },
+    {
+      "path": "src/src/mvp/db.py",
+      "git_blob_sha1": "cb5644ed98fa8413761e9ae48e093298662f789c",
+      "match": true
+    },
+    {
+      "path": "src/src/mvp/form_versions.py",
+      "git_blob_sha1": "a844b275fb677d21ab442b88cdff40071b526ef4",
+      "match": true
+    },
+    {
+      "path": "src/src/mvp/hf_ai.py",
+      "git_blob_sha1": "fc11b72bb2da29419a33aa1865d6fbb302d81284",
+      "match": true
+    },
+    {
+      "path": "src/src/mvp/hf_form.py",
+      "git_blob_sha1": "3a380b1f2bea64c9e589a12623d9ed5997a73208",
+      "match": true
+    },
+    {
+      "path": "src/src/mvp/hf_registry.py",
+      "git_blob_sha1": "254381d20d1610928b649a0c834df72839b06b03",
+      "match": true
+    },
+    {
+      "path": "src/src/mvp/hf_schema.py",
+      "git_blob_sha1": "ee4c8bf0a1d50c9d4d71c81584d3165a64074110",
+      "match": true
+    },
+    {
+      "path": "src/src/mvp/his_v2/__init__.py",
+      "git_blob_sha1": "6e3a8321647c55e2f6be9e8b7d2d0ce58ddc93c0",
+      "match": true
+    },
+    {
+      "path": "src/src/mvp/his_v2/calculations.py",
+      "git_blob_sha1": "15799e18539c5a14a8afe484bb9934cbad97b8a7",
+      "match": true
+    },
+    {
+      "path": "src/src/mvp/his_v2/catalog.py",
+      "git_blob_sha1": "011124138984c0830cd5801effadeacffdbcf2b2",
+      "match": true
+    },
+    {
+      "path": "src/src/mvp/his_v2/drug-inventory.json",
+      "git_blob_sha1": "b52b611e6ba974d4a184b4584bf5ed958ab20dd5",
+      "match": true
+    },
+    {
+      "path": "src/src/mvp/his_v2/importer.py",
+      "git_blob_sha1": "471ed527e4f7a283168f8f0dbd6da46619b3990f",
+      "match": true
+    },
+    {
+      "path": "src/src/mvp/his_v2/medications.py",
+      "git_blob_sha1": "15c42586b8ab2bef60a9c5f08d300ff451c48299",
+      "match": true
+    },
+    {
+      "path": "src/src/mvp/his_v2/rules.py",
+      "git_blob_sha1": "0833635fdaccc1f887894652bf65e73ec6efe2ec",
+      "match": true
+    },
+    {
+      "path": "src/src/mvp/his_v2/runtime.py",
+      "git_blob_sha1": "c9f69830fdcd471f9e8329c66ee0dbcacc442227",
+      "match": true
+    },
+    {
+      "path": "src/src/mvp/models.py",
+      "git_blob_sha1": "d8272b0193f852bf0231ca89e678c888c33cf32e",
+      "match": true
+    },
+    {
+      "path": "src/src/mvp/patients.py",
+      "git_blob_sha1": "f902226ecfa31f824d109d6ef8dc4677bc62bc68",
+      "match": true
+    },
+    {
+      "path": "src/src/mvp/permissions.py",
+      "git_blob_sha1": "7d01dc704db4c3dd362ab3e01e9ef8b94224e3ae",
+      "match": true
+    },
+    {
+      "path": "src/src/mvp/temporary_credentials.py",
+      "git_blob_sha1": "6307fc124d7374b81bee225b78ec2ad5d579433f",
+      "match": true
+    },
+    {
+      "path": "src/src/mvp/visits.py",
+      "git_blob_sha1": "f98cc61620d7af0d369b4bc5bfa027e8c00e8ae5",
+      "match": true
+    },
+    {
+      "path": "src/src/mvp/workflow.py",
+      "git_blob_sha1": "f134ef8b340af882a8f149080bb69728d079928b",
+      "match": true
+    },
+    {
+      "path": "src/src/mvp/workflow_mock.py",
+      "git_blob_sha1": "25950b1339c27098621b89eeeb5ec51034e61fb1",
+      "match": true
+    },
+    {
+      "path": "src/src/mvp/workflow_schema.py",
+      "git_blob_sha1": "58b80b961f27d21b6c54e00f26ad8d24633957f5",
+      "match": true
+    },
+    {
+      "path": "src/web/api-client.js",
+      "git_blob_sha1": "33b34701d1f619f602733de04e4ddb217816a866",
+      "match": true
+    },
+    {
+      "path": "src/web/app.js",
+      "git_blob_sha1": "e043592f5b13da3dc66be51b7d60608b9e6a3c91",
+      "match": true
+    },
+    {
+      "path": "src/web/catalog-seed.json",
+      "git_blob_sha1": "0b68e8fbfa950a09ec5989a2c7a00ec4b1eac29a",
+      "match": true
+    },
+    {
+      "path": "src/web/config.js",
+      "git_blob_sha1": "fb1d1e54ef35ee396525f63e2d758a13010207ee",
+      "match": true
+    },
+    {
+      "path": "src/web/index.html",
+      "git_blob_sha1": "f99b54689e975be4d17896fb74ca34c73858a0d7",
+      "match": true
+    },
+    {
+      "path": "src/web/static-runtime.js",
+      "git_blob_sha1": "fc6b25654516cfa3f4c75333c347eb45a6e20034",
+      "match": true
+    },
+    {
+      "path": "src/web/styles.css",
+      "git_blob_sha1": "b3f972481028b1ed488c465e60a3d0a41c60a46a",
+      "match": true
+    }
+  ],
+  "runtime_verification": "45 source files (backend, web, scripts, DDL, OpenAPI, requirements) matched GitHub blob SHA-1 at 15440d92 before copying byte-for-byte into isolated run. No runtime edits."
+}
