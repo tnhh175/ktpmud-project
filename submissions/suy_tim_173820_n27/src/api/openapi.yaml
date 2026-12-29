@@ -78,10 +78,10 @@ paths:
       tags:
       - Auth
       operationId: login
-      summary: M1 — Đăng nhập chung cho Bác sĩ và Quản trị viên
+      summary: M1 — Đăng nhập chung cho Bác sĩ, Quản trị viên và Nhân viên y tế
       description: 'Xác thực bằng username và password qua một cổng đăng nhập duy nhất.
 
-        Máy chủ tự xác định vai trò (`doctor` hoặc `admin`) từ hồ sơ tài khoản, không nhận vai trò từ
+        Máy chủ tự xác định vai trò (`doctor`, `admin`, `nurse`) từ hồ sơ tài khoản, không nhận vai trò từ
         client.
 
         Ghi nhật ký `login` khi thành công hoặc `login_failed` khi thất bại.
@@ -92,6 +92,7 @@ paths:
       x-allowed-roles:
       - doctor
       - admin
+      - nurse
       requestBody:
         required: true
         content:
@@ -131,6 +132,7 @@ paths:
       x-allowed-roles:
       - doctor
       - admin
+      - nurse
       requestBody:
         required: true
         content:
@@ -160,7 +162,7 @@ paths:
       - Auth
       operationId: changePassword
       summary: Tự đổi mật khẩu tài khoản hiện tại
-      description: 'Bác sĩ và Quản trị viên đã đăng nhập có thể tự đổi mật khẩu.
+      description: 'Bác sĩ, Quản trị viên và Nhân viên y tế đã đăng nhập có thể tự đổi mật khẩu.
 
         Mật khẩu hiện tại sai trả 422 với mã `CURRENT_PASSWORD_INCORRECT` và
 
@@ -177,6 +179,7 @@ paths:
       x-allowed-roles:
       - doctor
       - admin
+      - nurse
       requestBody:
         required: true
         content:
@@ -209,6 +212,7 @@ paths:
       x-allowed-roles:
       - doctor
       - admin
+      - nurse
       requestBody:
         required: false
         content:
@@ -235,13 +239,14 @@ paths:
       operationId: getCurrentUser
       summary: M1 — Lấy thông tin tài khoản và vai trò từ phiên xác thực hiện tại
       description: 'Trả về thông tin `AppUser` của người dùng đang đăng nhập để giao diện điều hướng đúng
-        luồng `doctor` hoặc `admin`.
+        luồng `doctor`, `admin` hoặc `nurse`.
 
         '
       x-screen: M1
       x-allowed-roles:
       - doctor
       - admin
+      - nurse
       responses:
         '200':
           description: Thông tin tài khoản hiện hành
@@ -463,6 +468,10 @@ paths:
           description: Không phải bác sĩ hoặc thiếu quyền patients.update
         '422':
           description: Thiếu lý do hoặc danh sách hồ sơ không hợp lệ
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
   /patients/{patientId}:
     get:
       tags:
@@ -1276,6 +1285,10 @@ paths:
           description: Quyền đã thay đổi kể từ khi tải ma trận
         '422':
           description: Thay đổi không hợp lệ hoặc quyền Admin được bảo vệ
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
   /admin/users/{userId}/temporary-password:
     get:
       operationId: revealTemporaryPassword
@@ -1882,11 +1895,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/FormVersionPreviewResponse'
         '422':
-          description: Validation Error
+          description: Dữ liệu yêu cầu không hợp lệ (FIELD_VALIDATION_FAILED).
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+                $ref: '#/components/schemas/ProblemDetails'
   /admin/form-versions/{versionId}/diff:
     parameters:
     - $ref: '#/components/parameters/VersionIdParam'
@@ -2270,11 +2283,11 @@ paths:
                 - $ref: ./schemas/hf-workflow-1.0.schema.json#/$defs/workflowState
                 - $ref: ./schemas/hf-workflow-1.0.schema.json#/$defs/m4ReadView
         '422':
-          description: Validation Error
+          description: Dữ liệu yêu cầu không hợp lệ (FIELD_VALIDATION_FAILED).
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+                $ref: '#/components/schemas/ProblemDetails'
         '401':
           description: ProblemDetails; see C1 contract error codes.
           content:
@@ -2354,11 +2367,11 @@ paths:
                 - observations
                 additionalProperties: false
         '422':
-          description: Validation Error
+          description: Dữ liệu yêu cầu không hợp lệ (FIELD_VALIDATION_FAILED).
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+                $ref: '#/components/schemas/ProblemDetails'
         '401':
           description: ProblemDetails; see C1 contract error codes.
           content:
@@ -2664,11 +2677,11 @@ paths:
                 - decisions
                 additionalProperties: false
         '422':
-          description: Validation Error
+          description: Dữ liệu yêu cầu không hợp lệ (FIELD_VALIDATION_FAILED).
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+                $ref: '#/components/schemas/ProblemDetails'
         '401':
           description: ProblemDetails; see C1 contract error codes.
           content:
@@ -2733,11 +2746,11 @@ paths:
               schema:
                 $ref: ./schemas/hf-workflow-1.0.schema.json#/$defs/moduleRun
         '422':
-          description: Validation Error
+          description: Dữ liệu yêu cầu không hợp lệ (FIELD_VALIDATION_FAILED).
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+                $ref: '#/components/schemas/ProblemDetails'
         '401':
           description: ProblemDetails; see C1 contract error codes.
           content:
@@ -2802,11 +2815,11 @@ paths:
               schema:
                 $ref: ./schemas/hf-workflow-1.0.schema.json#/$defs/effectiveDecision
         '422':
-          description: Validation Error
+          description: Dữ liệu yêu cầu không hợp lệ (FIELD_VALIDATION_FAILED).
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+                $ref: '#/components/schemas/ProblemDetails'
         '401':
           description: ProblemDetails; see C1 contract error codes.
           content:
@@ -4128,6 +4141,10 @@ paths:
           description: Danh sách hồ sơ hành chính toàn hệ thống
         '422':
           description: dateFrom sau dateTo
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
         '403':
           description: RBAC_ROLE_FORBIDDEN
   /admin/patients/record-requests:
@@ -4275,6 +4292,10 @@ paths:
           description: Thiếu quyền quản lý trạng thái hồ sơ
         '422':
           description: Thiếu lý do hoặc danh sách hồ sơ không hợp lệ
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
   /admin/patients/{patientId}/record-status:
     patch:
       tags:

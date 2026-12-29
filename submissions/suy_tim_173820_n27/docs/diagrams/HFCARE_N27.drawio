@@ -2304,16 +2304,16 @@
         <mxCell id="hf-v-9" value="&lt;b&gt;patient_record_request&lt;/b&gt;&lt;br&gt;PK id; FK patient_id&lt;br&gt;FK requested_by; handled_by&lt;br&gt;request_type; status; reason" style="rounded=1;whiteSpace=wrap;html=1;arcSize=9;fontColor=#17354B;fontSize=15;strokeWidth=1.4;align=center;verticalAlign=middle;spacing=8;fillColor=#EDF0F2;strokeColor=#7895AB;align=left;spacingLeft=14;fontSize=15;" vertex="1" parent="1">
           <mxGeometry x="1015" y="480" width="365" height="140" as="geometry"/>
         </mxCell>
-        <mxCell id="hf-e-10" value="1 : 0..N · user_id" edge="1" parent="1" source="hf-v-4" target="hf-v-5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.5;strokeColor=#58738A;endArrow=ERmany;startArrow=ERone;endFill=0;startFill=0;fontSize=12;labelBackgroundColor=#FFFFFF;">
+        <mxCell id="hf-e-10" value="1 : 0..N · user_id" edge="1" parent="1" source="hf-v-4" target="hf-v-5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.5;strokeColor=#58738A;endArrow=ERzeroToMany;startArrow=ERmandOne;endFill=0;startFill=0;fontSize=12;labelBackgroundColor=#FFFFFF;">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="hf-e-11" value="1 : 0..N · patient_id" edge="1" parent="1" source="hf-v-7" target="hf-v-8" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.5;strokeColor=#58738A;endArrow=ERmany;startArrow=ERone;endFill=0;startFill=0;fontSize=12;labelBackgroundColor=#FFFFFF;">
+        <mxCell id="hf-e-11" value="1 : 0..N · patient_id" edge="1" parent="1" source="hf-v-7" target="hf-v-8" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.5;strokeColor=#58738A;endArrow=ERzeroToMany;startArrow=ERmandOne;endFill=0;startFill=0;fontSize=12;labelBackgroundColor=#FFFFFF;">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="hf-e-12" value="1 : 0..N · assigned_doctor_id" edge="1" parent="1" source="hf-v-4" target="hf-v-8" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.5;strokeColor=#58738A;endArrow=ERmany;startArrow=ERone;endFill=0;startFill=0;fontSize=12;labelBackgroundColor=#FFFFFF;">
+        <mxCell id="hf-e-12" value="0..1 : 0..N · assigned_doctor_id" edge="1" parent="1" source="hf-v-4" target="hf-v-8" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.5;strokeColor=#58738A;endArrow=ERzeroToMany;startArrow=ERzeroToOne;endFill=0;startFill=0;fontSize=12;labelBackgroundColor=#FFFFFF;">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="hf-e-13" value="1 : 0..N · patient_id" edge="1" parent="1" source="hf-v-7" target="hf-v-9" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.5;strokeColor=#58738A;endArrow=ERmany;startArrow=ERone;endFill=0;startFill=0;fontSize=12;labelBackgroundColor=#FFFFFF;">
+        <mxCell id="hf-e-13" value="1 : 0..N · patient_id" edge="1" parent="1" source="hf-v-7" target="hf-v-9" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.5;strokeColor=#58738A;endArrow=ERzeroToMany;startArrow=ERmandOne;endFill=0;startFill=0;fontSize=12;labelBackgroundColor=#FFFFFF;">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="260" y="690"/>
@@ -2321,7 +2321,7 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="hf-e-14" value="requested_by / handled_by" edge="1" parent="1" source="hf-v-4" target="hf-v-9" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.5;strokeColor=#58738A;endArrow=ERmany;startArrow=ERone;endFill=0;startFill=0;fontSize=12;labelBackgroundColor=#FFFFFF;">
+        <mxCell id="hf-e-14" value="requested_by: 1 / handled_by: 0..1" edge="1" parent="1" source="hf-v-4" target="hf-v-9" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.5;strokeColor=#58738A;endArrow=ERzeroToMany;startArrow=none;endFill=0;startFill=0;fontSize=12;labelBackgroundColor=#FFFFFF;">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="255" y="385"/>
@@ -2381,37 +2381,37 @@
         <mxCell id="hf-v-13" value="&lt;b&gt;Các bảng dữ liệu lặp&lt;/b&gt;&lt;br&gt;visit_medication&lt;br&gt;visit_lab_result&lt;br&gt;visit_allergy / visit_orthostatic_bp&lt;br&gt;Mỗi bảng: FK visit_id" style="rounded=1;whiteSpace=wrap;html=1;arcSize=9;fontColor=#17354B;fontSize=15;strokeWidth=1.4;align=center;verticalAlign=middle;spacing=8;fillColor=#EDF0F2;strokeColor=#7895AB;align=left;spacingLeft=14;fontSize=15;" vertex="1" parent="1">
           <mxGeometry x="60" y="740" width="300" height="195" as="geometry"/>
         </mxCell>
-        <mxCell id="hf-e-14" value="1 : N" edge="1" parent="1" source="hf-v-4" target="hf-v-5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.5;strokeColor=#58738A;endArrow=ERmany;startArrow=ERone;endFill=0;startFill=0;fontSize=12;labelBackgroundColor=#FFFFFF;">
+        <mxCell id="hf-e-14" value="1 : 0..N" edge="1" parent="1" source="hf-v-4" target="hf-v-5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.5;strokeColor=#58738A;endArrow=ERzeroToMany;startArrow=ERmandOne;endFill=0;startFill=0;fontSize=12;labelBackgroundColor=#FFFFFF;">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="hf-e-15" value="1 : N" edge="1" parent="1" source="hf-v-5" target="hf-v-6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.5;strokeColor=#58738A;endArrow=ERmany;startArrow=ERone;endFill=0;startFill=0;fontSize=12;labelBackgroundColor=#FFFFFF;">
+        <mxCell id="hf-e-15" value="1 : 0..N" edge="1" parent="1" source="hf-v-5" target="hf-v-6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.5;strokeColor=#58738A;endArrow=ERzeroToMany;startArrow=ERmandOne;endFill=0;startFill=0;fontSize=12;labelBackgroundColor=#FFFFFF;">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="hf-e-16" value="1 : N" edge="1" parent="1" source="hf-v-6" target="hf-v-7" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.5;strokeColor=#58738A;endArrow=ERmany;startArrow=ERone;endFill=0;startFill=0;fontSize=12;labelBackgroundColor=#FFFFFF;">
+        <mxCell id="hf-e-16" value="1 : 0..N" edge="1" parent="1" source="hf-v-6" target="hf-v-7" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.5;strokeColor=#58738A;endArrow=ERzeroToMany;startArrow=ERmandOne;endFill=0;startFill=0;fontSize=12;labelBackgroundColor=#FFFFFF;">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="hf-e-17" value="1 : N" edge="1" parent="1" source="hf-v-8" target="hf-v-7" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.5;strokeColor=#58738A;endArrow=ERmany;startArrow=ERone;endFill=0;startFill=0;fontSize=12;labelBackgroundColor=#FFFFFF;">
+        <mxCell id="hf-e-17" value="1 : 0..N" edge="1" parent="1" source="hf-v-8" target="hf-v-7" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.5;strokeColor=#58738A;endArrow=ERzeroToMany;startArrow=ERmandOne;endFill=0;startFill=0;fontSize=12;labelBackgroundColor=#FFFFFF;">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="hf-e-18" value="1 : N · form_version_id" edge="1" parent="1" source="hf-v-5" target="hf-v-10" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.5;strokeColor=#58738A;endArrow=ERmany;startArrow=ERone;endFill=0;startFill=0;fontSize=12;labelBackgroundColor=#FFFFFF;">
+        <mxCell id="hf-e-18" value="1 : 0..N · form_version_id" edge="1" parent="1" source="hf-v-5" target="hf-v-10" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.5;strokeColor=#58738A;endArrow=ERzeroToMany;startArrow=ERmandOne;endFill=0;startFill=0;fontSize=12;labelBackgroundColor=#FFFFFF;">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="hf-e-19" value="1 : N" edge="1" parent="1" source="hf-v-10" target="hf-v-11" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.5;strokeColor=#58738A;endArrow=ERmany;startArrow=ERone;endFill=0;startFill=0;fontSize=12;labelBackgroundColor=#FFFFFF;">
+        <mxCell id="hf-e-19" value="1 : 0..N" edge="1" parent="1" source="hf-v-10" target="hf-v-11" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.5;strokeColor=#58738A;endArrow=ERzeroToMany;startArrow=ERmandOne;endFill=0;startFill=0;fontSize=12;labelBackgroundColor=#FFFFFF;">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="hf-e-20" value="1 : N" edge="1" parent="1" source="hf-v-8" target="hf-v-11" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.5;strokeColor=#58738A;endArrow=ERmany;startArrow=ERone;endFill=0;startFill=0;fontSize=12;labelBackgroundColor=#FFFFFF;">
+        <mxCell id="hf-e-20" value="1 : 0..N" edge="1" parent="1" source="hf-v-8" target="hf-v-11" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.5;strokeColor=#58738A;endArrow=ERzeroToMany;startArrow=ERmandOne;endFill=0;startFill=0;fontSize=12;labelBackgroundColor=#FFFFFF;">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="hf-e-21" value="1 : N" edge="1" parent="1" source="hf-v-8" target="hf-v-9" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.5;strokeColor=#58738A;endArrow=ERmany;startArrow=ERone;endFill=0;startFill=0;fontSize=12;labelBackgroundColor=#FFFFFF;">
+        <mxCell id="hf-e-21" value="1 : 0..N" edge="1" parent="1" source="hf-v-8" target="hf-v-9" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.5;strokeColor=#58738A;endArrow=ERzeroToMany;startArrow=ERmandOne;endFill=0;startFill=0;fontSize=12;labelBackgroundColor=#FFFFFF;">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="hf-e-22" value="0..1 : N · field_option_id" edge="1" parent="1" source="hf-v-9" target="hf-v-11" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.5;strokeColor=#58738A;endArrow=ERmany;startArrow=ERone;endFill=0;startFill=0;fontSize=12;labelBackgroundColor=#FFFFFF;">
+        <mxCell id="hf-e-22" value="0..1 : 0..N · field_option_id" edge="1" parent="1" source="hf-v-9" target="hf-v-11" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.5;strokeColor=#58738A;endArrow=ERzeroToMany;startArrow=ERzeroToOne;endFill=0;startFill=0;fontSize=12;labelBackgroundColor=#FFFFFF;">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="hf-e-23" value="1 : N" edge="1" parent="1" source="hf-v-10" target="hf-v-12" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.5;strokeColor=#58738A;endArrow=ERmany;startArrow=ERone;endFill=0;startFill=0;fontSize=12;labelBackgroundColor=#FFFFFF;">
+        <mxCell id="hf-e-23" value="1 : 0..N" edge="1" parent="1" source="hf-v-10" target="hf-v-12" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.5;strokeColor=#58738A;endArrow=ERzeroToMany;startArrow=ERmandOne;endFill=0;startFill=0;fontSize=12;labelBackgroundColor=#FFFFFF;">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="hf-e-24" value="1 : N từng bảng" edge="1" parent="1" source="hf-v-10" target="hf-v-13" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.5;strokeColor=#58738A;endArrow=ERmany;startArrow=ERone;endFill=0;startFill=0;fontSize=12;labelBackgroundColor=#FFFFFF;">
+        <mxCell id="hf-e-24" value="1 : 0..N từng bảng" edge="1" parent="1" source="hf-v-10" target="hf-v-13" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.5;strokeColor=#58738A;endArrow=ERzeroToMany;startArrow=ERmandOne;endFill=0;startFill=0;fontSize=12;labelBackgroundColor=#FFFFFF;">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
         <mxCell id="hf-v-25" value="Mỗi lượt ghim form_version_id; catalog và schema/migration là nguồn cấu trúc đầy đủ." style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;rounded=0;fontSize=14;fontColor=#17354B;fontStyle=0;spacing=4;" vertex="1" parent="1">
@@ -2449,10 +2449,10 @@
         <mxCell id="hf-v-9" value="&lt;b&gt;ai_module_confirmation&lt;/b&gt;&lt;br&gt;PK id; FK visit_id&lt;br&gt;FK output_ref → ai_module_run.id&lt;br&gt;FK actor; decision; reason; created_at" style="rounded=1;whiteSpace=wrap;html=1;arcSize=9;fontColor=#17354B;fontSize=15;strokeWidth=1.4;align=center;verticalAlign=middle;spacing=8;fillColor=#EDF0F2;strokeColor=#7895AB;align=left;spacingLeft=14;fontSize=15;" vertex="1" parent="1">
           <mxGeometry x="1010" y="520" width="375" height="160" as="geometry"/>
         </mxCell>
-        <mxCell id="hf-e-10" value="1 : 0..1" edge="1" parent="1" source="hf-v-4" target="hf-v-5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.5;strokeColor=#58738A;endArrow=ERmany;startArrow=ERone;endFill=0;startFill=0;fontSize=12;labelBackgroundColor=#FFFFFF;">
+        <mxCell id="hf-e-10" value="1 : 0..1" edge="1" parent="1" source="hf-v-4" target="hf-v-5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.5;strokeColor=#58738A;endArrow=ERzeroToOne;startArrow=ERmandOne;endFill=0;startFill=0;fontSize=12;labelBackgroundColor=#FFFFFF;">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="hf-e-11" value="1 : N · visit_id" edge="1" parent="1" source="hf-v-4" target="hf-v-6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.5;strokeColor=#58738A;endArrow=ERmany;startArrow=ERone;endFill=0;startFill=0;fontSize=12;labelBackgroundColor=#FFFFFF;">
+        <mxCell id="hf-e-11" value="1 : 0..N · visit_id" edge="1" parent="1" source="hf-v-4" target="hf-v-6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.5;strokeColor=#58738A;endArrow=ERzeroToMany;startArrow=ERmandOne;endFill=0;startFill=0;fontSize=12;labelBackgroundColor=#FFFFFF;">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="250" y="115"/>
@@ -2460,13 +2460,13 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="hf-e-12" value="1 : N" edge="1" parent="1" source="hf-v-4" target="hf-v-7" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.5;strokeColor=#58738A;endArrow=ERmany;startArrow=ERone;endFill=0;startFill=0;fontSize=12;labelBackgroundColor=#FFFFFF;">
+        <mxCell id="hf-e-12" value="1 : 0..N" edge="1" parent="1" source="hf-v-4" target="hf-v-7" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.5;strokeColor=#58738A;endArrow=ERzeroToMany;startArrow=ERmandOne;endFill=0;startFill=0;fontSize=12;labelBackgroundColor=#FFFFFF;">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="hf-e-13" value="1 : N · visit_id" edge="1" parent="1" source="hf-v-4" target="hf-v-8" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.5;strokeColor=#58738A;endArrow=ERmany;startArrow=ERone;endFill=0;startFill=0;fontSize=12;labelBackgroundColor=#FFFFFF;">
+        <mxCell id="hf-e-13" value="1 : 0..N · visit_id" edge="1" parent="1" source="hf-v-4" target="hf-v-8" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.5;strokeColor=#58738A;endArrow=ERzeroToMany;startArrow=ERmandOne;endFill=0;startFill=0;fontSize=12;labelBackgroundColor=#FFFFFF;">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="hf-e-14" value="1 : N · visit_id" edge="1" parent="1" source="hf-v-4" target="hf-v-9" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.5;strokeColor=#58738A;endArrow=ERmany;startArrow=ERone;endFill=0;startFill=0;fontSize=12;labelBackgroundColor=#FFFFFF;">
+        <mxCell id="hf-e-14" value="1 : 0..N · visit_id" edge="1" parent="1" source="hf-v-4" target="hf-v-9" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.5;strokeColor=#58738A;endArrow=ERzeroToMany;startArrow=ERmandOne;endFill=0;startFill=0;fontSize=12;labelBackgroundColor=#FFFFFF;">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="250" y="440"/>
@@ -2474,10 +2474,10 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="hf-e-15" value="1 : N (AI decision)" edge="1" parent="1" source="hf-v-6" target="hf-v-8" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.5;strokeColor=#58738A;endArrow=ERmany;startArrow=ERone;endFill=0;startFill=0;fontSize=12;labelBackgroundColor=#FFFFFF;">
+        <mxCell id="hf-e-15" value="0..1 : 0..N · AI decision" edge="1" parent="1" source="hf-v-6" target="hf-v-8" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.5;strokeColor=#58738A;endArrow=ERzeroToMany;startArrow=ERzeroToOne;endFill=0;startFill=0;fontSize=12;labelBackgroundColor=#FFFFFF;">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="hf-e-16" value="1 : N · output_ref" edge="1" parent="1" source="hf-v-6" target="hf-v-9" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.5;strokeColor=#58738A;endArrow=ERmany;startArrow=ERone;endFill=0;startFill=0;fontSize=12;labelBackgroundColor=#FFFFFF;">
+        <mxCell id="hf-e-16" value="1 : 0..N · output_ref" edge="1" parent="1" source="hf-v-6" target="hf-v-9" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.5;strokeColor=#58738A;endArrow=ERzeroToMany;startArrow=ERmandOne;endFill=0;startFill=0;fontSize=12;labelBackgroundColor=#FFFFFF;">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
         <mxCell id="hf-v-17" value="ai_workflow_request · khóa chống gửi trùng (gắn người thực hiện / phạm vi / ngữ cảnh yêu cầu); xem cấu trúc đầy đủ trong init.sql." style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;rounded=0;fontSize=14;fontColor=#17354B;fontStyle=0;spacing=4;" vertex="1" parent="1">

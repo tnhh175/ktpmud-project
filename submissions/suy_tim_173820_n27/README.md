@@ -186,3 +186,7 @@ Hai chức năng [y lệnh cận lâm sàng độc lập](https://github.com/tnh
 - Lớp 173820, nhóm N27. Các vai trò gồm Product Owner/phân tích yêu cầu, Scrum Master/backend và Frontend/QA. Xem [đóng góp và minh chứng](report/CONTRIBUTIONS.md).
 - Tệp SQL khởi tạo có cấu hình biểu mẫu, phân quyền và tài khoản mẫu; script demo bổ sung bước seed dữ liệu giả qua API. Hồ sơ dùng khi chạy demo phải là dữ liệu mô phỏng.
 - Xem [khai báo sử dụng AI](AI_USAGE.md) để biết công cụ, đầu ra, cách kiểm chứng và trách nhiệm của từng vai trò.
+
+## 7. Hồ sơ bổ sung mức Xuất sắc (29/12/2026)
+
+Xem [mục lục minh chứng năm hạng mục 1, 2, 3, 5, 8](docs/xuat-sac/README.md), [ADR](docs/adr/README.md), [RTM đầy đủ](docs/RTM.md), [đối chiếu ERD](docs/xuat-sac/erd-verify.md), [kiểm hợp đồng OpenAPI](docs/xuat-sac/api-contract-verify.md), [OWASP/RBAC](docs/xuat-sac/security-rbac.md) và [đối chiếu AI](docs/xuat-sac/ai-evidence.md). Giữ nguyên mốc chấm/lịch sử minh chứng đã ghi; kết quả bổ sung có phiên bản và môi trường riêng. Không coi lần kiểm thử local là Docker/CI hay đánh đồng mô phỏng với nghiệm thu lâm sàng.

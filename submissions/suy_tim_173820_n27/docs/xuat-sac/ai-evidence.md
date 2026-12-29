@@ -1,0 +1,32 @@
+# Đối chiếu AI_USAGE với lịch sử PR và kiểm chứng — HFCARE N27
+
+**Hạng mục 8 · Mức Xuất sắc.** Phụ lục của [AI_USAGE.md](../../AI_USAGE.md), phạm vi PR #90. Nguồn mã/tài liệu rà `ed9271d`; snapshot tài liệu `395da45`, snapshot kiểm thử 08/12 `7581fef`, commit tích hợp bản vá 29/12 `a427a4f` ghi riêng. Không đổi mốc chấm `531cd38` hoặc kết quả lịch sử. Không công khai nội dung trao đổi riêng tư, định danh thành viên, dữ liệu bệnh viện, khóa hoặc mật khẩu.
+
+## 1. Công cụ và quá trình rà
+
+Theo nhật ký, nhóm dùng ChatGPT/Codex hỗ trợ phân tích yêu cầu, tài liệu/thiết kế, đối chiếu giao diện, viết/rà ca kiểm thử và trình bày báo cáo. Sáu luồng hỗ trợ rà hồ sơ ngày 29/12. Không có thông tin phiên bản/gói của mọi đầu việc trước đó nên không suy đoán. Vai trò nhóm căn cứ [CONTRIBUTIONS.md](../../report/CONTRIBUTIONS.md): đưa tài liệu nghiệp vụ và tình huống, phản biện, quyết định phạm vi/quyền, chọn tiêu chí kiểm thử, đọc/rà báo cáo. Không gán phần “hoàn toàn không dùng AI” nếu không có ghi nhận riêng.
+
+Đối chiếu các trao đổi dự án theo ngày 19/10, 23/10, 19/11 và lịch sử Git ngày 15/12. Chỉ công bố trạng thái điều chỉnh và artifact cuối, không sao chép transcript riêng. Git chứng minh file/mốc/thay đổi; không tự chứng minh ai/AI viết từng dòng hoặc tất cả thành viên đã duyệt.
+
+## 2. Các trường hợp cụ thể AI chưa phù hợp và cách kiểm chứng
+
+| Thời điểm / đầu việc | Điều AI hỗ trợ nhưng chưa phù hợp | Điều chỉnh và minh chứng |
+|---|---|---|
+| 19/10 — đặc tả yêu cầu | AI rút gọn FR/NFR làm mất tiêu chí nghiệm thu. | Người phụ trách phát hiện, yêu cầu giữ điều kiện nghiệm thu có thể kiểm thử. [Commit 26389e9](https://github.com/tnhh175/ktpmud-project/commit/26389e93504688d00a39e880eb910b9ecaca4e03) thực sự tách US/INVEST/BDD và đồng bộ SRS/sơ đồ; không khẳng định đó là riêng lần sửa 19/10. [SRS](../SRS.md), [RTM đầy đủ](../RTM.md), [minh chứng trọng tâm](traceability.md) xác nhận đầu ra hiện hành; không suy ra từng AC đã chạy vào ngày 19/10. |
+| 23/10 — dữ liệu và luồng nhập | AI đánh đồng Excel từ HIS với dữ liệu đa định dạng từ web thu thập. | Người phụ trách sửa: HIS xuất Excel; web thu thập có thể xuất nhiều định dạng gồm JSON. Codex xác nhận sửa tài liệu và sơ đồ; chưa tìm commit riêng cho lần sửa này. [SRS 7581fef](https://github.com/tnhh175/ktpmud-project/blob/7581fef7bcf12ac61a3b373d87554657558a15fa/submissions/suy_tim_173820_n27/docs/SRS.md) đối chiếu phạm vi cuối, không suy ra đã tích hợp HIS thật/hỗ trợ mọi định dạng. |
+| 19/11 — chọn luồng MVP | Ban đầu AI đề nghị file-first theo yêu cầu lúc đó, nhưng file HIS có thể chỉ có sau khám. | Người phụ trách phản biện, chốt nhập thủ công trên web, Excel đối chiếu trường; nhập file là mở rộng, không chặn việc khám. [SRS 7581fef](https://github.com/tnhh175/ktpmud-project/blob/7581fef7bcf12ac61a3b373d87554657558a15fa/submissions/suy_tim_173820_n27/docs/SRS.md), [AI_USAGE §3.1](../../AI_USAGE.md#31-bác-sĩ-có-cần-chờ-tệp-từ-his-mới-bắt-đầu-nhập-liệu); PY13–15 ghi đạt 08/12 trên `7581fef` với luồng nhập trực tiếp, chưa thử nhập HIS thật. |
+| Phân biệt số 0 và dữ liệu thiếu | Đề xuất coi mọi số 0 là thiếu có thể xóa số 0 hợp lệ. | Tách Chưa điền/Chưa rõ/Giá trị có thật; giữ 0 khi quy tắc trường cho phép. [AI_USAGE §3.2](../../AI_USAGE.md#32-có-nên-biến-mọi-giá-trị-0-thành-dữ-liệu-thiếu), [PY14](../../src/tests/test_mvp_e2e.py#L379), [Test Report](../../report/Test-Report-v1.md): ca đạt 08/12 trên `7581fef`; dữ liệu giả, không kết luận y khoa. |
+| 29/12 — CORS và lệnh chạy/test | INT01 thất bại 08/12 với Idempotency-Key; CI cấu trúc không chứng minh hết lỗi. | Thêm đúng header theo hợp đồng, test hồi quy giữ từ chối origin trái phép; wrapper sinh secret local, tách DB QA. Không quy kết nguồn gốc lỗi do AI. [Diff f81b338→a427a4f](https://github.com/tnhh175/ktpmud-project/compare/f81b338b26f0bf1e06e32209c5d445c8bf589dcb...a427a4f94767cd494afc4b9d2e823fa561509bd6), [minh chứng 29/12](../../report/kiem-chung-bo-sung-2026-12-29.md): 20/20 pytest working tree bản vá (26,52 giây, 1 warning), hồi quy INT01 riêng 1/1 (1,41 giây). Không tự nói Docker/CI đã chạy. |
+| Rà mức Xuất sắc — quyền và API | AI có thể nhầm cấp mặc định, quyền eligible/locked hoặc nội dung đặc tả với runtime. | Đối chiếu CATALOG/seed SQL 29×3 ô, kiểm guard backend; **87/87 ô tĩnh khớp**, không phải 87 ca hành vi. [OWASP/RBAC](security-rbac.md). Mười khai báo 422 và năm thao tác xác thực được đồng bộ với backend; [kiểm hợp đồng](api-contract-verify.md) thực tế 23/23 pytest trên working tree. Không cộng với 20/20, không suy ra toàn bộ API hoặc độ đúng lâm sàng. |
+
+Các mốc 19/10, 23/10, 19/11 là điều chỉnh có trong trao đổi dự án; lấy đặc tả/RTM hiện tại chứng thực đầu ra, không tự dựng bản nháp AI trước/sau hoặc số lỗi đã sửa. Chỉ kết quả 08/12, 29/12 và phép rà tĩnh nêu rõ có số đo thực tế; không cộng các phép đo/tập hợp lồng nhau thành số ca mới.
+
+## 3. Liên hệ GitHub và nhật ký theo thành viên
+
+- Ngày 15/12 người phụ trách yêu cầu nhật ký riêng theo thành viên, chừa backend và frontend/QA để thành viên tự khai. [PR nội bộ #8](https://github.com/tnhh175/ktpmud-project/pull/8) mở ngày 15/12, merged 15/12 17:48 UTC (16/12 00:48 giờ Việt Nam), chỉ thay `report/AI_USAGE.md`; có ba mục vai trò. Chứng minh nhật ký đi qua quy trình PR, không chứng minh mọi thành viên đã duyệt mọi dòng. Tài liệu hiện chuyển về [AI_USAGE.md](../../AI_USAGE.md) theo học phần.
+- [PR nội bộ #1](https://github.com/tnhh175/ktpmud-project/pull/1) thiết kế dữ liệu MVP đã merge; [PR #3 UML](https://github.com/tnhh175/ktpmud-project/pull/3) và [PR #4 API](https://github.com/tnhh175/ktpmud-project/pull/4) đóng không merge, chỉ là minh chứng quá trình đề xuất thiết kế, không coi là bản tích hợp. Nguồn hiện hành là mã PR90.
+- [PR #90](https://github.com/fossbk-spec/ktpmud-project/pull/90) là bản nộp; diff `f81b338…a427a4f` đối chiếu các file bổ sung 29/12. Khai báo hỗ trợ AI và kết quả local có ghi trong AI_USAGE §6/7. Git không suy ra tác giả AI của từng dòng.
+
+## 4. AI dùng để làm đồ án khác AI trong sản phẩm
+
+Bốn module M1–M4 hiện là **luật mô phỏng deterministic**, không gọi LLM ngoài để xử lý hồ sơ bệnh nhân trong phạm vi hiện thực. Kết quả 34/34 ca mô phỏng 08/12 chỉ phản ánh ca luật/hợp đồng kỹ thuật; không phải benchmark Codex/ChatGPT, xác nhận chẩn đoán hay chỉ định điều trị chính xác. Không kê chi phí/quota cho dịch vụ chưa tích hợp. AI thật, dữ liệu bệnh án và đánh giá chuyên môn là phạm vi mở rộng riêng. Xem [đánh giá mô phỏng](../../report/Danh-gia-AI.md).

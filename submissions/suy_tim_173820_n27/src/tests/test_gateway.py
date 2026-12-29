@@ -80,3 +80,42 @@ def test_contract_and_sql():
     assert actual == expected
 
     parse_sql((root / "database/init.sql").read_text(encoding="utf-8"))
+
+
+def test_declared_422_contract_and_supported_auth_roles():
+    """Every declared 422 uses the real global ProblemDetails response format."""
+    spec = mvp_app.create_app(mount_web=False).openapi()
+    checked = 0
+    for path, entry in spec["paths"].items():
+        for method in ("get", "post", "put", "patch", "delete"):
+            operation = entry.get(method, {})
+            response = operation.get("responses", {}).get("422")
+            if response is None:
+                continue
+            if "$ref" in response:
+                prefix = "#/components/responses/"
+                assert response["$ref"].startswith(prefix)
+                response = spec["components"]["responses"][response["$ref"][len(prefix):]]
+            content = response.get("content", {})
+            assert set(content) == {"application/problem+json"}, (method, path)
+            schema = content["application/problem+json"]["schema"]
+            assert schema.get("$ref") in {
+                "#/components/schemas/ProblemDetails",
+                "#/components/schemas/ProblemDetailsModel",
+            }, (method, path)
+            checked += 1
+    assert checked > 0
+
+    for method, path in (
+        ("post", "/auth/login"),
+        ("post", "/auth/refresh"),
+        ("post", "/auth/change-password"),
+        ("post", "/auth/logout"),
+        ("get", "/auth/me"),
+    ):
+        operation = spec["paths"][path][method]
+        assert set(operation["x-allowed-roles"]) == {"admin", "doctor", "nurse"}
+        if path in ("/auth/login", "/auth/refresh"):
+            assert operation["security"] == []
+        else:
+            assert operation.get("security", spec["security"]) == [{"bearerAuth": []}]
