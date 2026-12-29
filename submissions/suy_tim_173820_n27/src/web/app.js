@@ -2028,19 +2028,45 @@
   };
 
   let queuePollTimer = null;
-  const QUEUE_POLL_MS = 15000;
+  let queueRequest = null;
+  let queuePollEpoch = 0;
+  let queueBackgroundDirty = false;
+  const QUEUE_POLL_MS = 3000;
+
+  function isQueueActive() {
+    const route = (global.location.hash || '').replace(/^#/, '').split('?')[0];
+    return route.split('/').filter(Boolean)[0] === 'queue' &&
+      state.screen === 'queue' && !!state.user && !state.loggingOut && hasPermission('queue.read');
+  }
 
   function stopQueuePolling() {
+    queuePollEpoch += 1;
     if (queuePollTimer !== null) {
       global.clearInterval(queuePollTimer);
       queuePollTimer = null;
     }
   }
 
-  function startQueuePolling() {
+  // Queue rows are session-scoped; never retain them across sessions.
+  function resetQueueSession() {
     stopQueuePolling();
+    queueBackgroundDirty = false;
+    state.queue = { items: [], loading: false, error: '', lastUpdatedAt: null, claimingId: null };
+  }
+
+  function startQueuePolling() {
+    // Restarting the same active screen must not invalidate a pending manual refresh.
+    if (queuePollTimer !== null) {
+      global.clearInterval(queuePollTimer);
+      queuePollTimer = null;
+    }
+    if (!isQueueActive()) return;
     queuePollTimer = global.setInterval(function () {
-      if (state.screen === 'queue' && state.user && hasPermission('queue.read') && !state.queue.claimingId) {
+      if (!isQueueActive()) {
+        stopQueuePolling();
+        return;
+      }
+      if (!queueRequest && !state.queue.claimingId) {
         loadVisitQueue({ silent: true });
       }
     }, QUEUE_POLL_MS);
@@ -2692,7 +2718,7 @@
 
   function handleAuthOrError(err, fallbackMsg) {
     if (err && err.status === 401) {
-      stopQueuePolling();
+      resetQueueSession();
       state.user = null;
       state.login.error = 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
       state.screen = 'login';
@@ -2871,24 +2897,60 @@
   async function loadVisitQueue(options) {
     const opts = options || {};
     const qState = state.queue;
-    if (!opts.silent) {
-      qState.loading = true;
-      qState.error = '';
-      render();
+    const epoch = queuePollEpoch;
+    const userId = state.user && String(state.user.id);
+    const isCurrent = function () {
+      return queuePollEpoch === epoch && state.queue === qState && isQueueActive() &&
+        String(state.user.id) === userId && !qState.claimingId;
+    };
+    if (!isCurrent()) return;
+    // Skip background ticks while a request is pending. Explicit refreshes wait
+    // for it and fetch again (e.g. after a claim conflict), without overlap.
+    while (queueRequest) {
+      if (opts.silent) return;
+      await queueRequest;
+      if (!isCurrent()) return;
     }
+    let releaseQueueRequest;
+    queueRequest = new Promise(function (resolve) { releaseQueueRequest = resolve; });
     try {
+      if (!opts.silent) {
+        qState.loading = true;
+        qState.error = '';
+        render();
+      }
       const res = await api.listVisitQueue({});
-      qState.items = (res && (res.items || res.visits)) || (Array.isArray(res) ? res : []);
+      if (!isCurrent()) return;
+      const nextItems = (res && (res.items || res.visits)) || (Array.isArray(res) ? res : []);
+      queueBackgroundDirty = queueBackgroundDirty || !!qState.error || JSON.stringify(qState.items) !== JSON.stringify(nextItems);
+      qState.items = nextItems;
       qState.lastUpdatedAt = new Date().toISOString();
       qState.error = '';
     } catch (err) {
+      if (!isCurrent()) return;
       if (!opts.silent) {
         qState.error = (err && err.detail) || 'Không tải được hàng chờ lượt khám.';
       }
-      if (err && (err.status === 401 || err.status === 403)) return handleAuthOrError(err);
+      if (err && (err.status === 401 || err.status === 403)) {
+        stopQueuePolling();
+        return handleAuthOrError(err);
+      }
     } finally {
       qState.loading = false;
-      if (state.screen === 'queue') render();
+      queueRequest = null;
+      releaseQueueRequest();
+      if (isCurrent()) {
+        // A background tick with unchanged data must not reset menus or focus.
+        const menu = document.getElementById('account-menu');
+        const menuOpen = menu && !menu.hidden;
+        if (!opts.silent || (queueBackgroundDirty && !state.modal && !state.mobileMenuOpen && !menuOpen)) {
+          queueBackgroundDirty = false;
+          render();
+        } else if (!queueBackgroundDirty) {
+          const meta = document.querySelector('[data-queue-refresh-meta]');
+          if (meta) meta.innerHTML = ICONS.clock + ' Tự làm mới ' + (QUEUE_POLL_MS / 1000) + ' giây' + (qState.lastUpdatedAt ? ' · ' + esc(formatDateTime(qState.lastUpdatedAt)) : '');
+        }
+      }
     }
   }
 
@@ -4112,7 +4174,7 @@
       listHtml =
         '<div class="empty-state" data-empty-queue="true">' +
           '<h3 class="empty-state__title">Hiện không có lượt khám nào đang chờ</h3>' +
-          '<p class="empty-state__desc">Hàng chờ tự động làm mới mỗi 15 giây khi Nhân viên y tế gửi lượt khám mới.</p>' +
+          '<p class="empty-state__desc">Hàng chờ tự động làm mới mỗi ' + (QUEUE_POLL_MS / 1000) + ' giây khi Nhân viên y tế gửi lượt khám mới.</p>' +
           '<div class="empty-state__actions"><button type="button" class="btn btn--secondary" data-action="reload-queue">' + ICONS.refresh + ' Kiểm tra lại ngay</button></div>' +
         '</div>';
     } else {
@@ -4163,7 +4225,7 @@
       '<div class="page-head">' +
         '<div><h1 class="page-head__title">Hàng chờ lượt khám</h1><p class="page-head__sub">' + (canClaim ? 'Lượt cũ nhất ở trên cùng. Bấm <strong>Nhận</strong> để bắt đầu khám.' : 'Lượt cũ nhất ở trên cùng. Bạn chỉ xem được hàng chờ, không nhận lượt khám.') + '</p></div>' +
         '<div class="page-head__actions">' +
-          '<span class="badge badge--neutral" data-queue-refresh-meta="1">' + ICONS.clock + ' Tự làm mới 15 giây' + (qs.lastUpdatedAt ? ' · ' + esc(formatDateTime(qs.lastUpdatedAt)) : '') + '</span>' +
+          '<span class="badge badge--neutral" data-queue-refresh-meta="1">' + ICONS.clock + ' Tự làm mới ' + (QUEUE_POLL_MS / 1000) + ' giây' + (qs.lastUpdatedAt ? ' · ' + esc(formatDateTime(qs.lastUpdatedAt)) : '') + '</span>' +
           '<button type="button" class="btn btn--secondary btn--sm" data-action="reload-queue">' + ICONS.refresh + ' Làm mới</button>' +
         '</div>' +
       '</div>' +
@@ -11749,7 +11811,6 @@
             (m.hasVisits
               ? '<option value="follow_up"' + (d.visitType === 'follow_up' ? ' selected' : '') + '>Tái khám</option>'
               : '<option value="outpatient_new"' + (d.visitType === 'outpatient_new' ? ' selected' : '') + '>Khám mới</option>') +
-            '<option value="acute_inpatient"' + (d.visitType === 'acute_inpatient' ? ' selected' : '') + '>Cấp cứu</option>' +
           '</select></div>' +
           '<div class="field"><label class="field__label" for="mv-his">Mã lượt HIS (tùy chọn)</label><input id="mv-his" class="input" maxlength="20" value="' + esc(d.externalVisitCode || '') + '"></div>' +
           (!isNurse ? '<div class="field"><label class="field__label" for="mv-reason">Lý do khám ngắn gọn (tùy chọn)</label><textarea id="mv-reason" class="textarea" placeholder="VD: Khó thở khi gắng sức tăng nhẹ 1 tuần nay">' + esc(d.chiefComplaint) + '</textarea></div>' : '') +
@@ -13494,6 +13555,7 @@
       render();
       try {
         const res = await api.login({ username: lf.username, password: lf.password });
+        resetQueueSession();
         state.user = res.user;
         lf.password = '';
         lf.submitting = false;
@@ -14144,18 +14206,21 @@
     // V2 Doctor Queue claim visit
     const claimVisitId = target.getAttribute('data-claim-visit');
     if (claimVisitId) {
-      if (state.queue.claimingId) return;
-      state.queue.claimingId = claimVisitId;
+      const qState = state.queue;
+      if (qState.claimingId) return;
+      qState.claimingId = claimVisitId;
       render();
       try {
         const res = await api.claimVisit(claimVisitId, {});
+        if (state.queue !== qState || state.loggingOut) return;
         const claimed = (res && (res.visit || res)) || {};
-        state.queue.claimingId = null;
+        qState.claimingId = null;
         stopQueuePolling();
         toast('Đã nhận lượt khám ' + (claimed.visitCode || '') + '.', 'success');
         navigate('#/visits/' + (claimed.id || claimVisitId), true);
       } catch (err) {
-        state.queue.claimingId = null;
+        if (state.queue !== qState || state.loggingOut) return;
+        qState.claimingId = null;
         if (err && err.status === 409) {
           toast('Lượt khám đã được bác sĩ khác nhận', 'warn');
           await loadVisitQueue({ silent: false });
@@ -14950,7 +15015,7 @@
     }
     if (action === 'logout') {
       if (state.loggingOut) return;
-      stopQueuePolling();
+      resetQueueSession();
       state.loggingOut = true;
       closeAccountMenu(false);
       try { await api.logout(); } catch (_ignored) {}
@@ -15204,8 +15269,8 @@
         renderModal();
         return;
       }
-      if (!vt) {
-        m.error = 'Vui lòng chọn loại lượt khám (Khám mới, Tái khám hoặc Đợt cấp / Nhập viện).';
+      if (vt !== (m.hasVisits ? 'follow_up' : 'outpatient_new')) {
+        m.error = 'Vui lòng chọn loại lượt khám phù hợp (Khám mới hoặc Tái khám).';
         renderModal();
         return;
       }
