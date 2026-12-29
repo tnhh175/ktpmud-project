@@ -17,3 +17,5 @@
 **Vị trí minh chứng:** Report §3.7.1, Hình 3.19–3.21, trang 57–58; §3.9, trang 67–69; [Draw.io, 29 tab](../diagrams/HFCARE_N27.drawio) gồm tab 20–22. Tệp nguồn đã được sửa ký hiệu cardinality, giữ nguyên tất cả node, đường nối và hình học 26 tab ngoài ERD.
 
 **QA hình và tài liệu:** chỉ thay ba ảnh ERD trong bản sao report (image21.png–image23.png); 39 ảnh gốc còn lại và mọi phần XML của DOCX không đổi. Bản render giữ 86 trang và mục lục, trích xuất văn bản tất cả 86 trang giống bản trước; 177 liên kết vẫn còn; so sánh raster 72 dpi chỉ khác đúng trang 57–58, đã kiểm tra trực quan không tràn/cắt nhãn. Bản public giữ định danh thành viên TV, không có tên/MSSV thật trong XML hoặc văn bản PDF khi kiểm tra bằng đối chiếu với bản riêng. Không đo lại hệ thống hoặc coverage trong lần chỉnh sơ đồ.
+
+**Rà soát tiếp theo 29/12/2026:** nhóm cung cấp bản Draw.io chỉnh sửa bằng tay; đã đối chiếu lại toàn bộ 29 tab với report, giữ nguyên ba ERD tab 20–22 đã đúng và các tab đúng khác. Xem [bảng đối chiếu từng sơ đồ](../diagrams/README.md). Các thông tin về ảnh và liên kết ở đoạn QA trên thuộc lần sửa ERD trước, không phải lần đồng bộ sơ đồ sau này.

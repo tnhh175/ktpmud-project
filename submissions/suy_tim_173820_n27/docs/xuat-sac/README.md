@@ -7,7 +7,7 @@
 
 | Hạng mục (thông báo chính) | Minh chứng | Phạm vi và giới hạn |
 |---|---|---|
-| **1. C4 và ADR** | [5 ADR trong một file](../adr/README.md), [C1–C3](../architecture/architecture.md), [Draw.io tab 16–19](../diagrams/HFCARE_N27.drawio) | Phương án thay thế, quyết định, hệ quả, giới hạn; mô phỏng/kiến trúc đích tách khỏi thực hiện. |
+| **1. C4 và ADR** | [5 ADR trong một file](../adr/README.md), [C1–C3](../architecture/architecture.md), [Draw.io tab 16–19](../diagrams/HFCARE_N27.drawio), [đối chiếu 29 tab](../diagrams/README.md) | Phương án thay thế, quyết định, hệ quả, giới hạn; mô phỏng/kiến trúc đích tách khỏi thực hiện. |
 | **2. Truy vết** | [RTM](../RTM.md), [14 nhóm trọng tâm](traceability.md), [SRS](../SRS.md) | 54 FR, 13 NFR, tiêu chí, ưu tiên, API, ca thử và trạng thái thật. Bổ sung kiểm tranh chấp nhận/rút lượt; không nói toàn bộ FR đã đạt. |
 | **3. ERD và API** | [ERD](erd-verify.md), [Draw.io tab 20–22](../diagrams/HFCARE_N27.drawio), [DDL](../../src/database/init.sql), [OpenAPI](../../src/api/openapi.yaml), [kiểm hợp đồng](api-contract-verify.md) | PK/FK và bội số khớp bản thật; 59 khai báo 422 thống nhất media; 23/23 local phạm vi hợp đồng đã thử, không suy toàn API. |
 | **4. Kiểm thử & coverage** | [Test/coverage](test-coverage.md), [JSON nền](../../report/evidence/coverage-2026-12-29-baseline.json), [JSON mở rộng](../../report/evidence/coverage-2026-12-29-extended.json), [log](../../report/evidence/pytest-coverage-2026-12-29.txt) | 40/40 pytest local; dòng toàn gói 63,44%, nhóm logic tách 59,04%; nhánh và module chưa phủ nêu riêng. Dữ liệu synthetic, không đánh đồng với lâm sàng. |
@@ -16,6 +16,6 @@
 | **7. Phản hồi/cải tiến** | [5 góp ý định tính](user-feedback.md), [PHAN_BIEN](../../PHAN_BIEN.md#2-góp-ý-sau-demo-cách-tổng-hợp-cỡ-mẫu-và-giới-hạn), [report Phụ lục A](<../../report/Báo cáo sản phẩm.docx>), [log UI](../../report/evidence/feedback-ui-2026-12-29.txt) | Buổi demo 05/12 có 5 khách, 5 ý tóm tắt; Form N=0, không biết số người góp ý riêng. Hai cải tiến UI đã làm và thử bằng trình duyệt/API/DB giả; ba đề xuất còn lại và chưa tái khảo sát. Giảng viên chấp thuận bảng ẩn danh cho Câu 6, việc xét thưởng theo tiêu chí mới tùy giảng viên. |
 | **8. AI_USAGE** | [Khai báo](../../AI_USAGE.md), [đối chiếu AI](ai-evidence.md), [đánh giá mock](../../report/Danh-gia-AI.md) | Truy vết AI trong quá trình làm đồ án, ví dụ sửa sai, PR và kết quả thật; không gán độ đúng lâm sàng hoặc mọi quyết định cho AI. |
 
-**Hồ sơ mức Đạt:** [checklist](../CHECKLIST-DAT.md) là mốc rà trước cải tiến, giữ nguyên lịch sử. CI đã xác minh Docker trên runner riêng, không gán là lần chạy trên máy thành viên. Việc đồng bộ Teams và xử lý ba tệp cũ trên main/lịch sử dữ liệu thuộc phần phối hợp riêng; không dùng điểm thưởng bù Đạt.
+**Hồ sơ mức Đạt:** [checklist](../CHECKLIST-DAT.md) đã cập nhật trạng thái sau cải tiến, giữ nguyên lịch sử các lần thử. CI đã xác minh Docker trên runner riêng, không gán là lần chạy trên máy thành viên. Việc đồng bộ Teams và xử lý ba tệp cũ trên main/lịch sử dữ liệu thuộc phần phối hợp riêng; không dùng điểm thưởng bù Đạt.
 
 **Lưu ý:** không bịa khảo sát, không cộng các bộ test, không gọi đo local là tải thật, không tuyên bố điểm thưởng chắc chắn. Các liên kết ở đây là minh chứng để giảng viên xét đúng phạm vi.
