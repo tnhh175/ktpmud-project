@@ -15,3 +15,8 @@
 !web/**
 **/__pycache__/
 **/*.pyc
+!requirements-dev.txt
+!database/
+!database/init.sql
+!tests/
+!tests/*.py

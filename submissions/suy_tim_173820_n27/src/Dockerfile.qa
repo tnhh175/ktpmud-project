@@ -1,0 +1,16 @@
+FROM python:3.13-slim
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 MVP_HOSTED=0
+WORKDIR /app
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends tzdata \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --system --user-group --uid 10001 demo
+COPY requirements.txt requirements-dev.txt ./
+RUN pip install --no-cache-dir -r requirements-dev.txt
+COPY src/ src/
+COPY api/ api/
+COPY database/init.sql database/
+COPY web/ web/
+COPY tests/ tests/
+USER demo
+CMD ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests"]

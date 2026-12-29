@@ -1,6 +1,6 @@
 # Ma trận truy vết yêu cầu RTM
 
-**Phiên bản:** 0.2 · **Ngày cập nhật:** 01/12/2026
+**Phiên bản:** 0.3 · **Ngày cập nhật:** 29/12/2026
 
 Chuỗi truy vết: **Mã yêu cầu → User Story → Use Case → Schema CSDL → API**; bổ sung BDD, tham chiếu mã kiểm thử và trạng thái xác minh. Danh mục gồm 54 FR, 13 NFR, 41 Story, 62 Use Case và 65 BDD, có phân biệt bản hiện tại/mô phỏng/mở rộng.
 
@@ -25,7 +25,7 @@ Căn cứ mã nguồn: `submit/suy_tim-173820_n27@1ddde1f` (web đồng bộ `de
 - **Phạm vi** khác **hiện thực** và **kết quả kiểm thử**. “Có mã/hợp đồng” chỉ là kết quả đọc mã và đối chiếu tên, chưa có nghĩa giao diện đủ hoặc test đạt.
 - Dòng mở rộng giữ mã cũ nhưng không được tính như chức năng MVP đã có. Nhóm DB/API mở rộng không có bảng/endpoint vật lý được xác nhận thì ghi rõ, không tạo tên endpoint giả.
 - Mã DB/API là nhóm tra cứu trong tài liệu, không phải bảng hoặc operationId. Mục 4–5 liệt kê tên thật khi có.
-- BDD là tiêu chí hành vi. Tên hàm test có thật chỉ chứng minh có mã thử; mọi kết quả chạy trong lần cập nhật này đều để **Chưa chạy**.
+- BDD là tiêu chí hành vi. Tên hàm test có thật chỉ chứng minh có mã thử. Mục 6.1–6.2 đối chiếu các ca thực thi ngày 08/12/2026, commit `7581fef`; đây là minh chứng lịch sử, không phải lần chạy trên bản bổ sung. Chưa có minh chứng tương ứng không đồng nghĩa lỗi.
 - Không thay yêu cầu mong muốn chỉ để hợp thức hóa hạn chế hoặc lỗi của code.
 
 <a id="muc-tieu"></a>
@@ -406,15 +406,15 @@ Các phiên bản hợp đồng có điều kiện xác nhận/độ sẵn sàng
 
 ### 6.1 FR → BDD và mã kiểm thử
 
-| FR | BDD liên quan | Mã thử có trong repo | Kết quả lần cập nhật này |
+| FR | BDD liên quan | Mã thử có trong repo | Kết quả lịch sử 08/12/2026 (`7581fef`) và phạm vi |
 | --- | --- | --- | --- |
-| [FR01](#fr01) | [BDD01](user-stories.md#bdd01), [BDD40](user-stories.md#bdd40) | [TC01](#tc01) | Chưa chạy |
+| [FR01](#fr01) | [BDD01](user-stories.md#bdd01), [BDD40](user-stories.md#bdd40) | [TC01](#tc01) | PY13 đạt tạo/cập nhật, cấp mã hồ sơ khác nhau; PY12 đạt một biên quyền tra cứu. Chưa đủ mọi ca FR01. |
 | [FR02](#fr02) | [BDD20](user-stories.md#bdd20), [BDD14](user-stories.md#bdd14), [BDD46](user-stories.md#bdd46), [BDD47](user-stories.md#bdd47) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Ngoài bộ nghiệm thu bản hiện tại; chưa chạy |
 | [FR03](#fr03) | [BDD39](user-stories.md#bdd39), [BDD10](user-stories.md#bdd10) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Ngoài bộ nghiệm thu bản hiện tại; chưa chạy |
-| [FR04](#fr04) | [BDD17](user-stories.md#bdd17), [BDD61](user-stories.md#bdd61) | [TC01](#tc01), [TC04](#tc04) | Chưa chạy |
-| [FR05](#fr05) | [BDD02](user-stories.md#bdd02), [BDD09](user-stories.md#bdd09), [BDD43](user-stories.md#bdd43), [BDD62](user-stories.md#bdd62), [BDD63](user-stories.md#bdd63), [BDD65](user-stories.md#bdd65) | [TC02](#tc02), [TC03](#tc03), [TC07](#tc07) | Chưa chạy |
-| [FR06](#fr06) | [BDD18](user-stories.md#bdd18), [BDD21](user-stories.md#bdd21) | [TC03](#tc03) | Chưa chạy |
-| [FR07](#fr07) | [BDD18](user-stories.md#bdd18) | [TC01](#tc01) | Chưa chạy |
+| [FR04](#fr04) | [BDD17](user-stories.md#bdd17), [BDD61](user-stories.md#bdd61) | [TC01](#tc01), [TC04](#tc04) | PY13/PY16 đạt tạo lượt, gửi/nhận và xác nhận; chưa đủ mọi tổ hợp điều kiện. |
+| [FR05](#fr05) | [BDD02](user-stories.md#bdd02), [BDD09](user-stories.md#bdd09), [BDD43](user-stories.md#bdd43), [BDD62](user-stories.md#bdd62), [BDD63](user-stories.md#bdd63), [BDD65](user-stories.md#bdd65) | [TC02](#tc02), [TC03](#tc03), [TC07](#tc07) | PY14/PY15/PY20 đạt phạm vi nhập, lưu, validation và lưu dữ liệu khi khởi động lại app; chưa đủ toàn bộ trường/UI. |
+| [FR06](#fr06) | [BDD18](user-stories.md#bdd18), [BDD21](user-stories.md#bdd21) | [TC03](#tc03) | Chưa có minh chứng thực thi tương ứng được gán. |
+| [FR07](#fr07) | [BDD18](user-stories.md#bdd18) | [TC01](#tc01) | PY13 đạt xem các lượt tách biệt; chưa thử đầy đủ lịch sử thuốc và mọi quyền tra cứu. |
 | [FR08](#fr08) | [BDD15](user-stories.md#bdd15), [BDD03](user-stories.md#bdd03), [BDD16](user-stories.md#bdd16) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Ngoài bộ nghiệm thu bản hiện tại; chưa chạy |
 | [FR09](#fr09) | [BDD15](user-stories.md#bdd15), [BDD03](user-stories.md#bdd03), [BDD16](user-stories.md#bdd16), [BDD36](user-stories.md#bdd36) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Ngoài bộ nghiệm thu bản hiện tại; chưa chạy |
 | [FR10](#fr10) | [BDD15](user-stories.md#bdd15), [BDD03](user-stories.md#bdd03), [BDD16](user-stories.md#bdd16) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Ngoài bộ nghiệm thu bản hiện tại; chưa chạy |
@@ -423,22 +423,22 @@ Các phiên bản hợp đồng có điều kiện xác nhận/độ sẵn sàng
 | [FR13](#fr13) | [BDD03](user-stories.md#bdd03), [BDD04](user-stories.md#bdd04), [BDD05](user-stories.md#bdd05), [BDD06](user-stories.md#bdd06), [BDD41](user-stories.md#bdd41) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Ngoài bộ nghiệm thu bản hiện tại; chưa chạy |
 | [FR14](#fr14) | [BDD44](user-stories.md#bdd44), [BDD05](user-stories.md#bdd05) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Ngoài bộ nghiệm thu bản hiện tại; chưa chạy |
 | [FR15](#fr15) | [BDD05](user-stories.md#bdd05), [BDD06](user-stories.md#bdd06), [BDD41](user-stories.md#bdd41) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Ngoài bộ nghiệm thu bản hiện tại; chưa chạy |
-| [FR16](#fr16) | [BDD12](user-stories.md#bdd12), [BDD38](user-stories.md#bdd38) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Chưa chạy |
-| [FR17](#fr17) | [BDD12](user-stories.md#bdd12), [BDD38](user-stories.md#bdd38) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Chưa chạy |
-| [FR18](#fr18) | [BDD21](user-stories.md#bdd21), [BDD12](user-stories.md#bdd12) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Chưa chạy |
-| [FR19](#fr19) | [BDD24](user-stories.md#bdd24), [BDD45](user-stories.md#bdd45), [BDD65](user-stories.md#bdd65) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Chưa chạy |
-| [FR20](#fr20) | [BDD22](user-stories.md#bdd22), [BDD12](user-stories.md#bdd12) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Chưa chạy |
-| [FR21](#fr21) | [BDD22](user-stories.md#bdd22), [BDD12](user-stories.md#bdd12) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Chưa chạy |
-| [FR22](#fr22) | [BDD23](user-stories.md#bdd23), [BDD12](user-stories.md#bdd12) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Chưa chạy |
-| [FR23](#fr23) | [BDD23](user-stories.md#bdd23), [BDD12](user-stories.md#bdd12) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Chưa chạy |
-| [FR24](#fr24) | [BDD24](user-stories.md#bdd24), [BDD45](user-stories.md#bdd45), [BDD65](user-stories.md#bdd65) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Chưa chạy |
-| [FR25](#fr25) | [BDD24](user-stories.md#bdd24), [BDD45](user-stories.md#bdd45), [BDD65](user-stories.md#bdd65) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Chưa chạy |
-| [FR26](#fr26) | [BDD24](user-stories.md#bdd24), [BDD45](user-stories.md#bdd45), [BDD65](user-stories.md#bdd65) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Chưa chạy |
-| [FR27](#fr27) | [BDD25](user-stories.md#bdd25) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Chưa chạy |
-| [FR28](#fr28) | [BDD25](user-stories.md#bdd25) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Chưa chạy |
-| [FR29](#fr29) | [BDD42](user-stories.md#bdd42), [BDD13](user-stories.md#bdd13), [BDD41](user-stories.md#bdd41), [BDD26](user-stories.md#bdd26), [BDD23](user-stories.md#bdd23) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Chưa chạy |
-| [FR30](#fr30) | [BDD26](user-stories.md#bdd26), [BDD23](user-stories.md#bdd23) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Chưa chạy |
-| [FR31](#fr31) | [BDD26](user-stories.md#bdd26), [BDD23](user-stories.md#bdd23) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Chưa chạy |
+| [FR16](#fr16) | [BDD12](user-stories.md#bdd12), [BDD38](user-stories.md#bdd38) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Chưa có minh chứng thực thi tương ứng được gán. |
+| [FR17](#fr17) | [BDD12](user-stories.md#bdd12), [BDD38](user-stories.md#bdd38) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Chưa có minh chứng thực thi tương ứng được gán. |
+| [FR18](#fr18) | [BDD21](user-stories.md#bdd21), [BDD12](user-stories.md#bdd12) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Chưa có minh chứng thực thi tương ứng được gán. |
+| [FR19](#fr19) | [BDD24](user-stories.md#bdd24), [BDD45](user-stories.md#bdd45), [BDD65](user-stories.md#bdd65) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Chưa có minh chứng thực thi tương ứng được gán. |
+| [FR20](#fr20) | [BDD22](user-stories.md#bdd22), [BDD12](user-stories.md#bdd12) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Chưa có minh chứng thực thi tương ứng được gán. |
+| [FR21](#fr21) | [BDD22](user-stories.md#bdd22), [BDD12](user-stories.md#bdd12) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Chưa có minh chứng thực thi tương ứng được gán. |
+| [FR22](#fr22) | [BDD23](user-stories.md#bdd23), [BDD12](user-stories.md#bdd12) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Chưa có minh chứng thực thi tương ứng được gán. |
+| [FR23](#fr23) | [BDD23](user-stories.md#bdd23), [BDD12](user-stories.md#bdd12) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Chưa có minh chứng thực thi tương ứng được gán. |
+| [FR24](#fr24) | [BDD24](user-stories.md#bdd24), [BDD45](user-stories.md#bdd45), [BDD65](user-stories.md#bdd65) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Chưa có minh chứng thực thi tương ứng được gán. |
+| [FR25](#fr25) | [BDD24](user-stories.md#bdd24), [BDD45](user-stories.md#bdd45), [BDD65](user-stories.md#bdd65) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Chưa có minh chứng thực thi tương ứng được gán. |
+| [FR26](#fr26) | [BDD24](user-stories.md#bdd24), [BDD45](user-stories.md#bdd45), [BDD65](user-stories.md#bdd65) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Chưa có minh chứng thực thi tương ứng được gán. |
+| [FR27](#fr27) | [BDD25](user-stories.md#bdd25) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Chưa có minh chứng thực thi tương ứng được gán. |
+| [FR28](#fr28) | [BDD25](user-stories.md#bdd25) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Chưa có minh chứng thực thi tương ứng được gán. |
+| [FR29](#fr29) | [BDD42](user-stories.md#bdd42), [BDD13](user-stories.md#bdd13), [BDD41](user-stories.md#bdd41), [BDD26](user-stories.md#bdd26), [BDD23](user-stories.md#bdd23) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Chưa có minh chứng thực thi tương ứng được gán. |
+| [FR30](#fr30) | [BDD26](user-stories.md#bdd26), [BDD23](user-stories.md#bdd23) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Chưa có minh chứng thực thi tương ứng được gán. |
+| [FR31](#fr31) | [BDD26](user-stories.md#bdd26), [BDD23](user-stories.md#bdd23) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Chưa có minh chứng thực thi tương ứng được gán. |
 | [FR32](#fr32) | [BDD27](user-stories.md#bdd27), [BDD13](user-stories.md#bdd13), [BDD42](user-stories.md#bdd42) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Ngoài bộ nghiệm thu bản hiện tại; chưa chạy |
 | [FR33](#fr33) | [BDD28](user-stories.md#bdd28), [BDD14](user-stories.md#bdd14) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Ngoài bộ nghiệm thu bản hiện tại; chưa chạy |
 | [FR34](#fr34) | [BDD29](user-stories.md#bdd29), [BDD14](user-stories.md#bdd14) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Ngoài bộ nghiệm thu bản hiện tại; chưa chạy |
@@ -447,40 +447,40 @@ Các phiên bản hợp đồng có điều kiện xác nhận/độ sẵn sàng
 | [FR37](#fr37) | [BDD30](user-stories.md#bdd30), [BDD31](user-stories.md#bdd31), [BDD32](user-stories.md#bdd32) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Ngoài bộ nghiệm thu bản hiện tại; chưa chạy |
 | [FR38](#fr38) | [BDD30](user-stories.md#bdd30), [BDD31](user-stories.md#bdd31), [BDD32](user-stories.md#bdd32) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Ngoài bộ nghiệm thu bản hiện tại; chưa chạy |
 | [FR39](#fr39) | [BDD30](user-stories.md#bdd30), [BDD31](user-stories.md#bdd31), [BDD32](user-stories.md#bdd32) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Ngoài bộ nghiệm thu bản hiện tại; chưa chạy |
-| [FR40](#fr40) | [BDD50](user-stories.md#bdd50), [BDD19](user-stories.md#bdd19), [BDD48](user-stories.md#bdd48), [BDD49](user-stories.md#bdd49), [BDD37](user-stories.md#bdd37), [BDD08](user-stories.md#bdd08) | [TC03](#tc03), [TC05](#tc05), [TC07](#tc07), [TC08](#tc08), [TC09](#tc09) | Chưa chạy |
-| [FR41](#fr41) | [BDD07](user-stories.md#bdd07), [BDD35](user-stories.md#bdd35), [BDD08](user-stories.md#bdd08), [BDD64](user-stories.md#bdd64) | [TC06](#tc06), [TC10](#tc10) | Chưa chạy |
-| [FR42](#fr42) | [BDD49](user-stories.md#bdd49), [BDD37](user-stories.md#bdd37), [BDD08](user-stories.md#bdd08) | [TC03](#tc03), [TC05](#tc05) | Chưa chạy |
-| [FR43](#fr43) | [BDD07](user-stories.md#bdd07), [BDD35](user-stories.md#bdd35), [BDD08](user-stories.md#bdd08), [BDD64](user-stories.md#bdd64) | [TC06](#tc06), [TC10](#tc10) | Chưa chạy |
-| [FR44](#fr44) | [BDD11](user-stories.md#bdd11) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Chưa chạy |
-| [FR45](#fr45) | [BDD34](user-stories.md#bdd34) | [TC05](#tc05) | Chưa chạy |
-| [FR46](#fr46) | [BDD33](user-stories.md#bdd33) | [TC05](#tc05), [TC09](#tc09) | Chưa chạy |
-| [FR47](#fr47) | [BDD51](user-stories.md#bdd51), [BDD52](user-stories.md#bdd52) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Chưa chạy |
-| [FR48](#fr48) | [BDD53](user-stories.md#bdd53), [BDD54](user-stories.md#bdd54) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Chưa chạy |
-| [FR49](#fr49) | [BDD55](user-stories.md#bdd55), [BDD56](user-stories.md#bdd56) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Chưa chạy |
-| [FR50](#fr50) | [BDD57](user-stories.md#bdd57) | [TC04](#tc04) | Chưa chạy |
-| [FR51](#fr51) | [BDD58](user-stories.md#bdd58) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Chưa chạy |
-| [FR52](#fr52) | [BDD59](user-stories.md#bdd59) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Chưa chạy |
-| [FR53](#fr53) | [BDD60](user-stories.md#bdd60), [BDD61](user-stories.md#bdd61) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Chưa chạy |
-| [FR54](#fr54) | [BDD62](user-stories.md#bdd62), [BDD63](user-stories.md#bdd63) | [TC02](#tc02), [TC03](#tc03), [TC04](#tc04), [TC10](#tc10) | Chưa chạy |
+| [FR40](#fr40) | [BDD50](user-stories.md#bdd50), [BDD19](user-stories.md#bdd19), [BDD48](user-stories.md#bdd48), [BDD49](user-stories.md#bdd49), [BDD37](user-stories.md#bdd37), [BDD08](user-stories.md#bdd08) | [TC03](#tc03), [TC05](#tc05), [TC07](#tc07), [TC08](#tc08), [TC09](#tc09) | PY09–PY11/PY17/PY20 đạt phạm vi phiên, đổi mật khẩu và một số quyền; chưa thử đầy đủ khóa/mở khóa ở UI. |
+| [FR41](#fr41) | [BDD07](user-stories.md#bdd07), [BDD35](user-stories.md#bdd35), [BDD08](user-stories.md#bdd08), [BDD64](user-stories.md#bdd64) | [TC06](#tc06), [TC10](#tc10) | PY18 đạt tạo bản nháp/phát hành theo v2.1–v2.2; PY19 đạt đổi nhãn; chưa thử mọi cấu hình biểu mẫu. |
+| [FR42](#fr42) | [BDD49](user-stories.md#bdd49), [BDD37](user-stories.md#bdd37), [BDD08](user-stories.md#bdd08) | [TC03](#tc03), [TC05](#tc05) | PY15/PY17 đạt các biên quyền đã chọn; chưa phủ mọi tổ hợp vai trò × endpoint. |
+| [FR43](#fr43) | [BDD07](user-stories.md#bdd07), [BDD35](user-stories.md#bdd35), [BDD08](user-stories.md#bdd08), [BDD64](user-stories.md#bdd64) | [TC06](#tc06), [TC10](#tc10) | PY18 đạt mẫu mới cho lượt mới, giữ bản cũ cho lượt cũ; PY19 đạt đổi nhãn vẫn đúng hợp đồng v2. Chưa nghiệm thu chuyển phiên bản lúc đang khám. |
+| [FR44](#fr44) | [BDD11](user-stories.md#bdd11) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Chưa có minh chứng thực thi tương ứng được gán. |
+| [FR45](#fr45) | [BDD34](user-stories.md#bdd34) | [TC05](#tc05) | PY17 đạt sự kiện audit tài khoản và biên quyền liên quan; chưa phủ mọi loại sự kiện. |
+| [FR46](#fr46) | [BDD33](user-stories.md#bdd33) | [TC05](#tc05), [TC09](#tc09) | PY17 đạt cấp/đổi mật khẩu tạm; chưa có chứng cứ đầy đủ luồng quên mật khẩu/xác minh. |
+| [FR47](#fr47) | [BDD51](user-stories.md#bdd51), [BDD52](user-stories.md#bdd52) | [TC01](#tc01) / PY13 | PY13 đạt thiếu sinh hiệu→422; đủ dữ liệu→waiting; chưa thử đầy đủ nhánh unknown/tải đồng thời. |
+| [FR48](#fr48) | [BDD53](user-stories.md#bdd53), [BDD54](user-stories.md#bdd54) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Chưa có minh chứng thực thi tương ứng được gán. |
+| [FR49](#fr49) | [BDD55](user-stories.md#bdd55), [BDD56](user-stories.md#bdd56) | [TC01](#tc01) / PY13, [TC03](#tc03) / PY15 | PY13 đạt claim một bác sĩ→in_progress; PY15 đạt một biên quyền. Chưa thử hai yêu cầu claim đồng thời. |
+| [FR50](#fr50) | [BDD57](user-stories.md#bdd57) | [TC04](#tc04) | PY16 đạt kiểm lý do sửa, tạo bản điều chỉnh, lưu confirmed_snapshot, xác nhận lại; chưa phủ mọi tình huống sửa đồng thời. |
+| [FR51](#fr51) | [BDD58](user-stories.md#bdd58) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Chưa có minh chứng thực thi tương ứng được gán. |
+| [FR52](#fr52) | [BDD59](user-stories.md#bdd59) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Chưa có minh chứng thực thi tương ứng được gán. |
+| [FR53](#fr53) | [BDD60](user-stories.md#bdd60), [BDD61](user-stories.md#bdd61) | Chưa gán test thực thi trực tiếp; cần bổ sung theo BDD | Chưa có minh chứng thực thi tương ứng được gán. |
+| [FR54](#fr54) | [BDD62](user-stories.md#bdd62), [BDD63](user-stories.md#bdd63) | [TC02](#tc02), [TC03](#tc03), [TC04](#tc04), [TC10](#tc10) | PY14/PY15/PY16/PY19 đạt các trường hợp ba trạng thái, validation, xác nhận và hợp đồng đã chọn; chưa chứng minh đầy đủ mọi module. |
 
 BDD dùng chung trong dòng chỉ thể hiện các tiêu chí liên quan đến nhóm Story của FR; cần chọn đúng nhánh khi tạo Test Case, không suy mọi BDD đó kiểm tra toàn bộ nội dung FR.
 
 ### 6.2 Mã kiểm thử thực tế đã đọc
 
-Nguồn [test_mvp_e2e.py](../src/tests/test_mvp_e2e.py); các hàm dưới tồn tại trong bản nguồn. **Lần sửa tài liệu này chỉ đọc mã, không khởi tạo PostgreSQL hoặc chạy web/test chức năng**, nên không ghi Pass cho các ca này.
+Nguồn [test_mvp_e2e.py](../src/tests/test_mvp_e2e.py); các hàm dưới tồn tại trong bản nguồn. **Lần cập nhật này đối chiếu tên hàm với báo cáo đã chạy ngày 08/12/2026**, không tự chạy lại test. Nguồn: [Test Report, mục 3.1](../report/Test-Report-v1.md#31-danh-sách-pytest-đã-chạy) và [minh chứng JSON](../report/evidence/ket-qua-kiem-thu-2026-12-08.json), commit [7581fef](https://github.com/tnhh175/ktpmud-project/commit/7581fef7bcf12ac61a3b373d87554657558a15fa). Đạt từng ca không chứng minh mọi BDD/FR đã đạt.
 
 | Mã | Hàm trong test_mvp_e2e.py | Phạm vi tham chiếu | Kết quả |
 | --- | --- | --- | --- |
-| <a id="tc01"></a>TC01 | [test_tc01_patients_and_two_isolated_visits](../src/tests/test_mvp_e2e.py#L329) | Hai lượt tách biệt và đúng hồ sơ. | Chưa chạy |
-| <a id="tc02"></a>TC02 | [test_tc02_three_state_draft_validation_and_concurrency](../src/tests/test_mvp_e2e.py#L379) | Giá trị thiếu/Chưa rõ, kiểm tra lưu và xung đột. | Chưa chạy |
-| <a id="tc03"></a>TC03 | [test_tc03_repeating_records_units_and_role_separation](../src/tests/test_mvp_e2e.py#L437) | Dữ liệu lặp, đơn vị và tách vai trò. | Chưa chạy |
-| <a id="tc04"></a>TC04 | [test_tc04_review_confirm_lock_revision_and_v2_export](../src/tests/test_mvp_e2e.py#L483) | Xem lại, xác nhận, khóa, bản sửa và xuất hợp đồng. | Chưa chạy |
-| <a id="tc05"></a>TC05 | [test_tc05_role_boundaries_temporary_password_and_audit](../src/tests/test_mvp_e2e.py#L550) | Biên quyền, mật khẩu tạm và nhật ký. | Chưa chạy |
-| <a id="tc06"></a>TC06 | [test_tc06_form_publish_keeps_existing_visit_bound](../src/tests/test_mvp_e2e.py#L599) | Phát hành giữ phiên bản của lượt cũ. | Chưa chạy |
-| <a id="tc07"></a>TC07 | [test_tc07_refresh_and_visit_persist_across_app_restart](../src/tests/test_mvp_e2e.py#L734) | Phiên và lượt sau khởi động lại ứng dụng. | Chưa chạy |
-| <a id="tc08"></a>TC08 | [test_d1_auth_lifecycle_problem_details_and_web_mount](../src/tests/test_mvp_e2e.py#L89) | Vòng đời xác thực, lỗi và mount web. | Chưa chạy |
-| <a id="tc09"></a>TC09 | [test_change_own_password_keeps_current_session](../src/tests/test_mvp_e2e.py#L163) | Đổi mật khẩu giữ phiên hiện hành theo hợp đồng. | Chưa chạy |
-| <a id="tc10"></a>TC10 | [test_custom_form_label_keeps_v2_data_contract](../src/tests/test_mvp_e2e.py#L697) | Đổi nhãn biểu mẫu không làm sai hợp đồng dữ liệu. | Chưa chạy |
+| <a id="tc01"></a>TC01 | [test_tc01_patients_and_two_isolated_visits](../src/tests/test_mvp_e2e.py#L329) | Hai lượt tách biệt và đúng hồ sơ. | Đạt PY13 — 08/12/2026, `7581fef`. |
+| <a id="tc02"></a>TC02 | [test_tc02_three_state_draft_validation_and_concurrency](../src/tests/test_mvp_e2e.py#L379) | Giá trị thiếu/Chưa rõ, kiểm tra lưu và xung đột. | Đạt PY14 — 08/12/2026, `7581fef`. |
+| <a id="tc03"></a>TC03 | [test_tc03_repeating_records_units_and_role_separation](../src/tests/test_mvp_e2e.py#L437) | Dữ liệu lặp, đơn vị và tách vai trò. | Đạt PY15 — 08/12/2026, `7581fef`. |
+| <a id="tc04"></a>TC04 | [test_tc04_review_confirm_lock_revision_and_v2_export](../src/tests/test_mvp_e2e.py#L483) | Xem lại, xác nhận, khóa, bản sửa và xuất hợp đồng. | Đạt PY16 — 08/12/2026, `7581fef`. |
+| <a id="tc05"></a>TC05 | [test_tc05_role_boundaries_temporary_password_and_audit](../src/tests/test_mvp_e2e.py#L550) | Biên quyền, mật khẩu tạm và nhật ký. | Đạt PY17 — 08/12/2026, `7581fef`. |
+| <a id="tc06"></a>TC06 | [test_tc06_form_publish_keeps_existing_visit_bound](../src/tests/test_mvp_e2e.py#L599) | Phát hành giữ phiên bản của lượt cũ. | Đạt PY18 — 08/12/2026, `7581fef`. |
+| <a id="tc07"></a>TC07 | [test_tc07_refresh_and_visit_persist_across_app_restart](../src/tests/test_mvp_e2e.py#L734) | Phiên và lượt sau khởi động lại ứng dụng. | Đạt PY20 — 08/12/2026, `7581fef`. |
+| <a id="tc08"></a>TC08 | [test_d1_auth_lifecycle_problem_details_and_web_mount](../src/tests/test_mvp_e2e.py#L89) | Vòng đời xác thực, lỗi và mount web. | Đạt PY09 — 08/12/2026, `7581fef`. |
+| <a id="tc09"></a>TC09 | [test_change_own_password_keeps_current_session](../src/tests/test_mvp_e2e.py#L163) | Đổi mật khẩu giữ phiên hiện hành theo hợp đồng. | Đạt PY10 và PY11 — 08/12/2026, `7581fef`. |
+| <a id="tc10"></a>TC10 | [test_custom_form_label_keeps_v2_data_contract](../src/tests/test_mvp_e2e.py#L697) | Đổi nhãn biểu mẫu không làm sai hợp đồng dữ liệu. | Đạt PY19 — 08/12/2026, `7581fef`. |
 
 ### 6.3 Ca còn cần bổ sung/chạy
 
@@ -492,7 +492,7 @@ Nguồn [test_mvp_e2e.py](../src/tests/test_mvp_e2e.py); các hàm dưới tồn
 
 ### 6.4 Cách ghi kết quả khi chạy
 
-Mỗi lần chạy ghi commit ứng dụng, môi trường/phiên bản PostgreSQL và trình duyệt khi phù hợp, dữ liệu mô phỏng, mã ca, lệnh/thao tác, kết quả kỳ vọng/thực tế và tệp log/bằng chứng. Dùng trạng thái Chưa chạy / Đạt / Lỗi / Bị chặn; ghi rõ nguyên nhân. Báo cáo cũ chỉ tái sử dụng khi xác minh cùng phiên bản và điều kiện.
+Mỗi lần chạy ghi commit ứng dụng, môi trường/phiên bản PostgreSQL và trình duyệt khi phù hợp, dữ liệu mô phỏng, mã ca, lệnh/thao tác, kết quả kỳ vọng/thực tế và tệp log/bằng chứng. Dùng trạng thái Chưa chạy / Đạt / Lỗi / Bị chặn; ghi rõ nguyên nhân. Báo cáo cũ chỉ tái sử dụng để mô tả đúng phiên bản và điều kiện của lần chạy gốc; nếu mã hoặc điều kiện thay đổi, phải chạy và lưu kết quả riêng.
 
 <a id="rtm-nfr"></a>
 
@@ -553,3 +553,5 @@ Có 62 mã Use Case, 41 Story và 65 BDD trong bộ tài liệu. Nhóm DB/API l�
 Các file nằm cạnh nhau tại `submissions/suy_tim_173820_n27/docs/`. Bản SRS duy nhất nằm tại `docs/SRS.md`. Liên kết schema/API đi đến thư mục `src/` của đúng bài nộp; không dùng nhánh `submit/suy_tim-nhom27` hoặc `test-workflow` đã mất.
 
 **Lịch sử:** v0.1 — 31/10/2026: RTM thiết kế dự kiến. v0.2 — 01/12/2026: đối chiếu schema/API thật; thêm luồng hàng chờ, bản sửa và trạng thái hồ sơ; tách hiện thực/mô phỏng/mở rộng và kết quả kiểm thử.
+
+v0.3 — 29/12/2026: bổ sung truy vết minh chứng thực thi ngày 08/12; không thay phạm vi hoặc ghi nhận kết quả chạy mới.

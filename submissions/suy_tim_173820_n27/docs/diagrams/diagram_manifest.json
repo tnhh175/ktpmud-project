@@ -1,0 +1,263 @@
+[
+  {
+    "tab": 1,
+    "caption": "Hình 3.1.a – Quy trình khám chữa bệnh (a)",
+    "scope": "Bối cảnh nghiệp vụ khảo sát; có các bước HIS/nội trú chưa triển khai. Tiếp nối tại Hình 3.1.b.",
+    "mode": "Phục dựng editable từ hình báo cáo",
+    "vertices_editable": 17,
+    "edges_editable": 14,
+    "source_image_preserved_in_full_variant": true
+  },
+  {
+    "tab": 2,
+    "caption": "Hình 3.1.b – Quy trình khám chữa bệnh (b)",
+    "scope": "Bối cảnh nghiệp vụ khảo sát, nối Hình 3.1.a. HIS, ngoại trú/nội trú đầy đủ là phạm vi tổng thể.",
+    "mode": "Phục dựng editable từ hình báo cáo",
+    "vertices_editable": 18,
+    "edges_editable": 19,
+    "source_image_preserved_in_full_variant": true
+  },
+  {
+    "tab": 3,
+    "caption": "Hình 3.2 – Luồng vận hành web theo ba vai trò",
+    "scope": "Bản web hiện tại. Quản trị là nhánh trách nhiệm riêng, không phải bước bắt buộc sau xác nhận.",
+    "mode": "Phục dựng editable từ hình báo cáo",
+    "vertices_editable": 8,
+    "edges_editable": 5,
+    "source_image_preserved_in_full_variant": true
+  },
+  {
+    "tab": 4,
+    "caption": "Hình 3.3 – Phân cấp chức năng",
+    "scope": "Phân cấp phạm vi tổng thể, không phải thứ tự thực thi; nhóm ngoại trú và tích hợp viện là định hướng.",
+    "mode": "Phục dựng editable từ hình báo cáo",
+    "vertices_editable": 36,
+    "edges_editable": 33,
+    "source_image_preserved_in_full_variant": true
+  },
+  {
+    "tab": 5,
+    "caption": "Hình 3.4 – DFD mức ngữ cảnh của bản web",
+    "scope": "Bản hiện tại – 3 vai trò.",
+    "mode": "XML drawio gốc nhúng trong PNG Hình 3.4",
+    "vertices_editable": 11,
+    "edges_editable": 6,
+    "source_image_preserved_in_full_variant": true
+  },
+  {
+    "tab": 6,
+    "caption": "Hình 3.5 – DFD mức 1",
+    "scope": "Bản hiện tại – luồng dữ liệu, không phải thứ tự khám.",
+    "mode": "XML drawio gốc cùng bộ DFD (nhúng Hình 3.4), đối chiếu ảnh Hình 3.5",
+    "vertices_editable": 42,
+    "edges_editable": 31,
+    "source_image_preserved_in_full_variant": true
+  },
+  {
+    "tab": 7,
+    "caption": "Hình 3.6 – Use Case tổng quát",
+    "scope": "Mô hình yêu cầu tổng thể. Bệnh nhân ngoại trú, HIS/EMR và công bố ngoài phạm vi demo; M1–M4 mô phỏng.",
+    "mode": "Phục dựng editable từ hình báo cáo",
+    "vertices_editable": 34,
+    "edges_editable": 14,
+    "source_image_preserved_in_full_variant": true
+  },
+  {
+    "tab": 8,
+    "caption": "Hình 3.7 – Use Case hồ sơ và lượt khám",
+    "scope": "Mô hình yêu cầu tổng thể; lịch hẹn và liên kết tài khoản bệnh nhân là định hướng.",
+    "mode": "Phục dựng editable từ hình báo cáo",
+    "vertices_editable": 18,
+    "edges_editable": 17,
+    "source_image_preserved_in_full_variant": true
+  },
+  {
+    "tab": 9,
+    "caption": "Hình 3.8 – Use Case tiếp nhận và tiền xử lý",
+    "scope": "Thiết kế đích; import/đồng bộ HIS/EMR và tái xử lý lượt nhập không phải năng lực đã triển khai.",
+    "mode": "Phục dựng editable từ hình báo cáo",
+    "vertices_editable": 16,
+    "edges_editable": 11,
+    "source_image_preserved_in_full_variant": true
+  },
+  {
+    "tab": 10,
+    "caption": "Hình 3.9 – Use Case hỗ trợ mô phỏng theo module",
+    "scope": "Bản web hiện tại mô phỏng M1–M4; nhân viên y tế chỉ xem theo quyền, không quyết định chuyên môn.",
+    "mode": "Phục dựng editable từ hình báo cáo",
+    "vertices_editable": 14,
+    "edges_editable": 13,
+    "source_image_preserved_in_full_variant": true
+  },
+  {
+    "tab": 11,
+    "caption": "Hình 3.10 – Use Case quyết định và xác nhận",
+    "scope": "Thiết kế tổng thể; bản demo lưu quyết định/lượt, chưa có công bố kế hoạch tới cổng bệnh nhân.",
+    "mode": "Phục dựng editable từ hình báo cáo",
+    "vertices_editable": 14,
+    "edges_editable": 10,
+    "source_image_preserved_in_full_variant": true
+  },
+  {
+    "tab": 12,
+    "caption": "Hình 3.11 – Phạm vi ngoại trú và tích hợp mở rộng",
+    "scope": "CHƯA TRIỂN KHAI – yêu cầu định hướng sản phẩm.",
+    "mode": "Phục dựng editable từ hình báo cáo",
+    "vertices_editable": 11,
+    "edges_editable": 6,
+    "source_image_preserved_in_full_variant": true
+  },
+  {
+    "tab": 13,
+    "caption": "Hình 3.12 – Use Case quản trị",
+    "scope": "Thiết kế tổng thể; tài khoản bệnh nhân và kiểm chứng sao lưu/khôi phục không thuộc năng lực demo.",
+    "mode": "Phục dựng editable từ hình báo cáo",
+    "vertices_editable": 17,
+    "edges_editable": 16,
+    "source_image_preserved_in_full_variant": true
+  },
+  {
+    "tab": 14,
+    "caption": "Hình 3.13 – Luồng phân hệ AI–CDSS",
+    "scope": "KIẾN TRÚC ĐÍCH trong báo cáo. HIS, HL7/FHIR, EMR, mô hình AI lâm sàng và vòng huấn luyện chưa vận hành trong demo.",
+    "mode": "Phục dựng editable từ hình báo cáo",
+    "vertices_editable": 24,
+    "edges_editable": 17,
+    "source_image_preserved_in_full_variant": true
+  },
+  {
+    "tab": 15,
+    "caption": "Hình 3.14 – Sơ đồ kiến trúc công nghệ",
+    "scope": "Bản Railway: web SPA + FastAPI + PostgreSQL; M1–M4 là luật mô phỏng trong backend. Mobile chưa triển khai.",
+    "mode": "Phục dựng editable từ hình báo cáo",
+    "vertices_editable": 13,
+    "edges_editable": 6,
+    "source_image_preserved_in_full_variant": true
+  },
+  {
+    "tab": 16,
+    "caption": "Hình 3.15 – C4 · C1 – System context",
+    "scope": "As-built · ba vai trò, M1–M4 mô phỏng.",
+    "mode": "XML drawio gốc nhúng trong PNG Hình 3.15",
+    "vertices_editable": 24,
+    "edges_editable": 3,
+    "source_image_preserved_in_full_variant": true
+  },
+  {
+    "tab": 17,
+    "caption": "Hình 3.16 – C4 · C2 – Container",
+    "scope": "As-built · SPA được backend phục vụ, M1–M4 chạy trong backend.",
+    "mode": "XML drawio gốc nhúng trong PNG Hình 3.16",
+    "vertices_editable": 39,
+    "edges_editable": 5,
+    "source_image_preserved_in_full_variant": true
+  },
+  {
+    "tab": 18,
+    "caption": "Hình 3.17 – C4 · C3 – Component",
+    "scope": "As-built theo Hình 3.17 và docs/architecture/architecture.md.",
+    "mode": "Phục dựng editable từ hình báo cáo",
+    "vertices_editable": 12,
+    "edges_editable": 9,
+    "source_image_preserved_in_full_variant": true
+  },
+  {
+    "tab": 19,
+    "caption": "Hình 3.18 – C4 · C4 – Mã nguồn thành phần hỗ trợ M1–M4",
+    "scope": "As-built theo Hình 3.18 và docs/architecture/architecture.md; chức năng post_run() trong workflow.py.",
+    "mode": "Phục dựng editable từ hình báo cáo",
+    "vertices_editable": 11,
+    "edges_editable": 6,
+    "source_image_preserved_in_full_variant": true
+  },
+  {
+    "tab": 20,
+    "caption": "Hình 3.19 – ERD lõi – Tài khoản, hồ sơ và lượt",
+    "scope": "As-built rút gọn theo src/database/init.sql. FK của yêu cầu trạng thái trỏ patient (không phải visit); role_permission là quyền theo vai trò.",
+    "mode": "Phục dựng editable từ hình báo cáo",
+    "vertices_editable": 8,
+    "edges_editable": 6,
+    "source_image_preserved_in_full_variant": true
+  },
+  {
+    "tab": 21,
+    "caption": "Hình 3.20 – ERD lõi – Phiên bản biểu mẫu và dữ liệu",
+    "scope": "As-built theo các FK chính trong init.sql. Tách riêng các bảng dữ liệu lặp: chúng thuộc visit, không thuộc visit_value.",
+    "mode": "Phục dựng editable từ hình báo cáo",
+    "vertices_editable": 13,
+    "edges_editable": 11,
+    "source_image_preserved_in_full_variant": true
+  },
+  {
+    "tab": 22,
+    "caption": "Hình 3.21 – ERD lõi – Lần chạy và quyết định",
+    "scope": "As-built rút gọn. ai_workflow.visit_id là PK + FK; ai_module_run gắn trực tiếp visit; quyết định manual có run_id NULL.",
+    "mode": "Phục dựng editable từ hình báo cáo",
+    "vertices_editable": 9,
+    "edges_editable": 7,
+    "source_image_preserved_in_full_variant": true
+  },
+  {
+    "tab": 23,
+    "caption": "Hình 3.22 – UML lớp miền nghiệp vụ",
+    "scope": "Mô hình phân tích đối tượng, không khẳng định các class/method này tồn tại nguyên dạng trong Python.",
+    "mode": "Phục dựng editable từ hình báo cáo",
+    "vertices_editable": 8,
+    "edges_editable": 5,
+    "source_image_preserved_in_full_variant": true
+  },
+  {
+    "tab": 24,
+    "caption": "Hình 3.23 – Các thành phần ứng dụng và trách nhiệm",
+    "scope": "Góc nhìn trách nhiệm theo bản hiện tại; các nhóm không phải các dịch vụ triển khai riêng.",
+    "mode": "Phục dựng editable từ hình báo cáo",
+    "vertices_editable": 8,
+    "edges_editable": 5,
+    "source_image_preserved_in_full_variant": true
+  },
+  {
+    "tab": 25,
+    "caption": "Hình 3.24 – Sequence – NVYT gửi và rút hàng chờ",
+    "scope": "Luồng của bản web; đường dẫn rút gọn như báo cáo, tất cả kiểm tra quyền tại API.",
+    "mode": "Phục dựng editable từ hình báo cáo",
+    "vertices_editable": 6,
+    "edges_editable": 14,
+    "source_image_preserved_in_full_variant": true
+  },
+  {
+    "tab": 26,
+    "caption": "Hình 3.25 – Sequence – Bác sĩ xử lý lượt và hỗ trợ",
+    "scope": "Luồng bản web, M1–M4 mô phỏng theo điều kiện; quyết định của bác sĩ tách riêng khỏi kết quả hỗ trợ.",
+    "mode": "Phục dựng editable từ hình báo cáo",
+    "vertices_editable": 6,
+    "edges_editable": 15,
+    "source_image_preserved_in_full_variant": true
+  },
+  {
+    "tab": 27,
+    "caption": "Hình 3.26 – Sequence – Cấp mật khẩu tạm có kiểm soát",
+    "scope": "Luồng bản web có điều kiện cấu hình khóa; không có mật khẩu hay giá trị khóa trong sơ đồ.",
+    "mode": "Phục dựng editable từ hình báo cáo",
+    "vertices_editable": 6,
+    "edges_editable": 11,
+    "source_image_preserved_in_full_variant": true
+  },
+  {
+    "tab": 28,
+    "caption": "Hình 3.27 – Activity – Một lượt khám có hỗ trợ mô phỏng",
+    "scope": "As-built về luồng khám; triển khai dưới dạng activity với nhánh tùy chọn; không bắt buộc chạy đủ bốn module.",
+    "mode": "Phục dựng editable từ hình báo cáo",
+    "vertices_editable": 12,
+    "edges_editable": 11,
+    "source_image_preserved_in_full_variant": true
+  },
+  {
+    "tab": 29,
+    "caption": "Bổ sung – State – Trạng thái lượt khám",
+    "scope": "Sơ đồ bổ sung (không phải hình đã nộp), dựa vào luồng hàng chờ / xác nhận / mở sửa mô tả trong source SRS và architecture.md.",
+    "mode": "Sơ đồ mới bổ sung dựa trên code/docs",
+    "vertices_editable": 7,
+    "edges_editable": 5,
+    "source_image_preserved_in_full_variant": false
+  }
+]

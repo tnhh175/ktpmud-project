@@ -33,6 +33,17 @@ def test_documented_origin_and_explicit_dev_server_cors_preflight():
 
     assert response.status_code == 200
     assert response.headers["access-control-allow-origin"] == "http://127.0.0.1:5173"
+    # INT01 from the 08/12 test report: workflow POST uses idempotency headers.
+    workflow = client.options(
+        "/api/v1/visits/00000000-0000-4000-8000-000000000001/workflow/m1/runs",
+        headers={
+            "Origin": "http://127.0.0.1:5173",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "authorization,content-type,if-match,idempotency-key",
+        },
+    )
+    assert workflow.status_code == 200
+    assert "idempotency-key" in workflow.headers["access-control-allow-headers"].lower()
     rejected = client.options(
         "/api/v1/auth/login",
         headers={

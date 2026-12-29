@@ -2,7 +2,8 @@
 
 ## 1. Giới thiệu sản phẩm
 
-- [Phản biện Bài kiểm tra 3](PHAN_BIEN.md)
+- [Phản biện Bài kiểm tra 3](PHAN_BIEN.md) · [Minh chứng BKT1](docs/BKT1-minh-chung.md) · [BKT2 Track A — PR #39](https://github.com/fossbk-spec/ktpmud-project/pull/39)
+- [Checklist tự kiểm mức Đạt](docs/CHECKLIST-DAT.md)
 
 HFCARE hỗ trợ nhân viên y tế tiếp nhận và bác sĩ xử lý lượt khám cho người cao tuổi mắc suy tim. Hệ thống lưu hồ sơ, sinh hiệu và dữ liệu khám theo từng lượt. Quản trị viên quản lý tài khoản, quyền, phiên bản biểu mẫu và nhật ký. [Báo cáo nhóm](<report/B%C3%A1o%20c%C3%A1o%20s%E1%BA%A3n%20ph%E1%BA%A9m.docx>) · [Slide](<slide/Slide%20b%C3%A1o%20c%C3%A1o%20s%E1%BA%A3n%20ph%E1%BA%A9m.pptx>)
 
@@ -10,6 +11,13 @@ HFCARE hỗ trợ nhân viên y tế tiếp nhận và bác sĩ xử lý lượt
 - [Video demo HFCARE (4 phút 38 giây)](https://drive.google.com/file/d/16HQd8mD0SNXiXRyfc7lxzgeGhZoSUj14/view)
 
 - [Xem backlog: việc còn mở](#backlog-vi%E1%BB%87c-c%C3%B2n-m%E1%BB%9F)
+
+### Phiên bản và cách tái hiện
+
+- Bản đã nộp dùng để chấm trước đợt bổ sung: [`531cd38`](https://github.com/tnhh175/ktpmud-project/commit/531cd38e5ddc5af2c5cb2bbf960e68e8f8b43ee0).
+- Bản phản biện: `90104ce`; mốc trước đợt bổ sung chuẩn 29/12: [`f81b338`](https://github.com/tnhh175/ktpmud-project/commit/f81b338b26f0bf1e06e32209c5d445c8bf589dcb). Không đổi mốc lịch sử.
+- Bản hồ sơ bổ sung: checkout đúng SHA mới ghi trong báo cáo đánh giá cuối kỳ. Các lệnh dưới áp dụng cho bản bổ sung tại PR #90; xác nhận SHA checkout bằng `git rev-parse HEAD`. Không dùng lệnh script mới ở mốc cũ khi file chưa tồn tại.
+- Minh chứng test ngày 08/12 thuộc `7581fef`, kiểm tra khởi động Docker 24/12 thuộc `5b04f1b`; không gộp thành một lần nghiệm thu. CI kiểm cấu trúc bài nộp không phải CI chạy pytest.
 
 ## 2. Phạm vi MVP
 
@@ -27,29 +35,43 @@ Bản nộp chỉ dùng dữ liệu mô phỏng.
 
 Frontend dùng HTML, CSS và JavaScript. Backend dùng Python 3.13, FastAPI và PostgreSQL 16 trở lên. Bản nộp đồng bộ mã web với `demo/web` tại commit `78fab9f` và khởi tạo biểu mẫu `v2.1` khi cài mới. [SRS](docs/SRS.md) · [C4, ERD và luồng xử lý](docs/architecture/architecture.md) · [OpenAPI](src/api/openapi.yaml)
 
+**Bộ sơ đồ nguồn draw.io (mỗi sơ đồ một tab):** [HFCARE_N27.drawio](docs/diagrams/HFCARE_N27.drawio) · [Mở bằng diagrams.net](https://viewer.diagrams.net/?lightbox=1&nav=1&title=HFCARE_N27.drawio#Uhttps%3A%2F%2Fraw.githubusercontent.com%2Ftnhh175%2Fktpmud-project%2Frefs%2Fheads%2Fsubmit%2Fsuy_tim-173820_n27%2Fsubmissions%2Fsuy_tim_173820_n27%2Fdocs%2Fdiagrams%2FHFCARE_N27.drawio). Kiểm tra quyền mở không đăng nhập trên bản công khai trước khi xác nhận checklist.
+
 ## 4. Cài đặt & cách sử dụng
 
 ### 4.1. Chạy demo cục bộ bằng một lệnh (Docker)
 
-Tải hoặc giải nén mã nguồn của PR #90. Cài Python 3 và Docker Desktop (Docker Compose v2; Docker daemon phải đang chạy), mở terminal trong thư mục `submissions/suy_tim_173820_n27/src` rồi chạy:
+Tải mã nguồn bản bổ sung của PR #90 theo SHA ghi trong báo cáo. Cài Python 3.13 (khuyến nghị) và Docker Desktop (Compose v2 trở lên; Docker daemon phải đang chạy), mở terminal trong thư mục `submissions/suy_tim_173820_n27/src` rồi chạy:
 
 ```sh
 python scripts/run_demo_docker.py
 ```
 
-Windows có thể dùng `py -3 scripts/run_demo_docker.py`. Cần cổng 8000 chưa được sử dụng và có kết nối Internet trong lần đầu Docker tải image và cài thư viện. Chờ ứng dụng khởi động và sẵn sàng, sau đó mở `http://127.0.0.1:8000`. Script sinh thông tin cấu hình riêng cho demo và lưu tại thư mục `~/.hfcare-n27/` ngoài repo; mật khẩu hai tài khoản khởi tạo hiển thị trong terminal riêng và được giữ nguyên ở lần chạy sau. Không công khai hoặc commit tệp cấu hình. Đây là môi trường local với dữ liệu mô phỏng, không dùng dữ liệu bệnh nhân thật.
+Windows có thể dùng `py -3 scripts/run_demo_docker.py`. Cần cổng 8000 chưa được sử dụng và có kết nối Internet trong lần đầu Docker tải image và cài thư viện. Chờ ứng dụng khởi động và sẵn sàng, sau đó mở `http://127.0.0.1:8000`. Script sinh thông tin cấu hình riêng cho demo và lưu tại thư mục `~/.hfcare-n27/` ngoài repo; mật khẩu ba tài khoản demo sinh riêng được hiển thị trong terminal local; không đưa mật khẩu hoặc log chứa mật khẩu vào hồ sơ công khai. Không công khai hoặc commit tệp cấu hình. Đây là môi trường local với dữ liệu mô phỏng, không dùng dữ liệu bệnh nhân thật.
 
 | Vai trò | Tài khoản local | Cách lấy mật khẩu |
 | --- | --- | --- |
 | Quản trị viên | `admin_demo` | Terminal riêng ở lần chạy script (mật khẩu sinh tự động). |
 | Bác sĩ | `doctor_demo` | Terminal riêng ở lần chạy script (mật khẩu sinh tự động). |
-| Nhân viên y tế | `nvyt_test` | Đăng nhập quản trị, tạo tài khoản tên này với vai trò nhân viên y tế (nurse), lấy mật khẩu tạm tại màn quản lý tài khoản. Không tạo sẵn trong CSDL. |
+| Nhân viên y tế | `nurse_demo` | Terminal local; do script cấp riêng cho demo. |
+
+Lần đầu chạy demo mới, script chờ health và seed hồ sơ/lượt giả qua API, tên mẫu **SYNTHETIC HFCARE N27 DEMO**. Không ghi đè tiến trình khi chạy lại. Mật khẩu và khóa HMAC sinh riêng được giữ trong cấu hình local; không tự reset tài khoản/DB nếu thông tin đã đổi. Đã xác minh luồng bootstrap qua API trên môi trường local cách ly ngày 29/12; wrapper Docker chưa chạy trên máy này.
 
 Dừng demo từ cùng thư mục checkout đã chạy, giữ nguyên dữ liệu local: `python scripts/run_demo_docker.py --stop`. Tài khoản Railway dùng thông tin truy cập ở hồ sơ nộp riêng; thông tin đó không cần để chạy bản local. Không xóa tệp cấu hình riêng nếu muốn mở lại CSDL đã tạo.
 
 > **Xác minh bổ sung 24/12/2026 (Windows, Docker Desktop, Compose v5.5.1):** Nhóm checkout đúng mã [`5b04f1b`](https://github.com/tnhh175/ktpmud-project/commit/5b04f1b2c720c06d1599cd814fe501f90edd222f) và chạy `py -3 scripts/run_demo_docker.py` từ `src/`. Log thực tế: build `18/18 FINISHED`, image `Built`, volume và network `Created`, container PostgreSQL `Healthy`, container web `Started`. Kiểm tra `(Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8000).StatusCode` trả **200**. Nhóm xác nhận thử web thành công. Đây là kiểm tra cài đặt/khởi động và truy cập local; không thay thế bộ ca kiểm thử nghiệp vụ, không khẳng định mọi kịch bản Docker E2E đã đạt. Không công khai log thô vì chứa mật khẩu demo sinh tự động. Mốc chấm [`531cd38`](https://github.com/tnhh175/ktpmud-project/commit/531cd38e5ddc5af2c5cb2bbf960e68e8f8b43ee0) và mốc bổ sung phản biện [`90104ce`](https://github.com/tnhh175/ktpmud-project/commit/90104ceebb50b2864fc08939fe9a8fb2f0cf2352) giữ riêng, không thay bởi mốc chạy Docker.
 
-### 4.2. Cài trực tiếp (phương án thủ công)
+### 4.2. Kiểm thử một lệnh bằng Docker
+
+Từ cùng thư mục `src/`, chạy:
+
+```sh
+python scripts/run_tests_docker.py
+```
+
+Windows dùng `py -3 scripts/run_tests_docker.py`. Chạy ở Compose project kiểm thử tạm riêng, DB mới không mở cổng và không nối DB demo/bệnh viện; project được dọn sau khi test. Đã thực thi bộ pytest cùng mã nguồn trên local cách ly ngày 29/12: **20 passed, 1 cảnh báo deprecation, 26,52 giây**. Wrapper Docker chưa chạy do máy rà không có Docker. [Minh chứng mới 29/12](report/kiem-chung-bo-sung-2026-12-29.md) · [Minh chứng lịch sử 08/12](report/Test-Report-v1.md) (không cộng hai bộ kết quả).
+
+### 4.3. Cài trực tiếp (phương án thủ công)
 
 Chạy trong PowerShell 7 từ thư mục `submissions/suy_tim_173820_n27/src`. Cần Python 3.13, PostgreSQL đang chạy, cùng `psql` và `createdb` trong PATH. Đổi tài khoản hoặc cổng nếu môi trường PostgreSQL cục bộ dùng cấu hình khác. Tệp `database/init.sql` dành cho CSDL mới và nạp sẵn biểu mẫu `v2.1`.
 
@@ -77,7 +99,7 @@ Mở `http://127.0.0.1:8000`. Hai tài khoản mẫu nhận mật khẩu ở l�
 2. Bác sĩ nhận lượt, xem lại dữ liệu, bổ sung trường còn thiếu và xác nhận.
 3. Quản trị viên mở **Biểu mẫu & Phiên bản**, tạo bản nháp từ `v2.1` và thử sửa hai số phiên bản. Bản nháp giữ cấu trúc dữ liệu của bản gốc.
 
-Với Docker Compose, đặt `N27_DB_PASSWORD` bằng chuỗi hex. Đặt `N27_AUTH_SECRET` và `N27_CREDENTIAL_KEY` tối thiểu 32 ký tự, cùng mật khẩu cho `N27_DOCTOR_PASSWORD` và `N27_ADMIN_PASSWORD`. Chạy `docker compose up --build` từ thư mục ứng dụng. PostgreSQL nạp `init.sql` khi khởi tạo volume lần đầu.
+Với Docker Compose, đặt `N27_DB_PASSWORD` bằng chuỗi hex. Đặt `N27_AUTH_SECRET` và `N27_CREDENTIAL_KEY` tối thiểu 32 ký tự, cùng mật khẩu cho `N27_DOCTOR_PASSWORD` và `N27_ADMIN_PASSWORD`. Cấp thêm `N27_HMAC_SECRET` sinh ngẫu nhiên tối thiểu 32 ký tự và giữ nguyên giữa các lần chạy. Chạy `docker compose up --build` từ thư mục ứng dụng. PostgreSQL nạp `init.sql` khi khởi tạo volume lần đầu.
 
 Chạy kiểm thử nhanh từ thư mục ứng dụng.
 
@@ -88,6 +110,16 @@ node --check web/static-runtime.js
 ```
 
 Để chạy E2E, tạo một CSDL mẫu riêng và nạp cùng `database/init.sql`. Trong terminal mới, đặt `MVP_TEST_PG_HOST`, `MVP_TEST_PG_PORT`, `MVP_TEST_PG_USER` và `MVP_TEST_PG_TEMPLATE` theo CSDL đó, rồi chạy `python -m pytest -q tests/test_mvp_e2e.py` bằng Python của môi trường ảo. Mỗi ca tạo và dọn một bản sao CSDL kiểm thử riêng.
+
+### 4.4. Giới hạn, lỗi đã biết và cách xử lý tạm thời
+
+| Vấn đề | Ảnh hưởng và xử lý |
+| --- | --- |
+| Railway hết hạn | Ưu tiên chạy local/Docker; video là phương án dự phòng, không thay đăng nhập/chạy thực tế. |
+| INT01 (08/12) | Preflight khác origin/cổng từ frontend tới API không chấp nhận Idempotency-Key. Dùng web do FastAPI phục vụ cùng origin (`127.0.0.1:8000`) cho demo; không mở CORS tùy tiện. Bản bổ sung cho phép đúng header Idempotency-Key theo hợp đồng; ca hồi quy origin hợp lệ/không hợp lệ đã đạt khi chạy local 29/12, chưa xác minh trên Docker/hosted. |
+| DOC-01 (08/12) | Xuất dữ liệu cần `HF_AI_HMAC_SECRET` và `HF_AI_KEY_VERSION`. Wrapper Docker mới cấp khóa ngẫu nhiên riêng cho demo. Lệnh thủ công cần HF_AI_HMAC_SECRET và HF_AI_KEY_VERSION; không dùng khóa thật/commit khóa. Chưa xác minh wrapper Docker. |
+| Khoảng trống kiểm thử | Chưa có đủ minh chứng cho hai bác sĩ nhận đồng thời, toàn bộ UI, khôi phục CSDL và toàn luồng M1–M4 qua HTTP. Demo từng vai trò, tránh dùng dữ liệu thật, không tuyên bố nghiệm thu toàn bộ. |
+| Phạm vi | FR06/FR29 hiện thực một phần; HIS/LIS/PACS trực tiếp, ứng dụng bệnh nhân và thẩm định lâm sàng ở ngoài MVP. Bốn module chỉ mô phỏng, bác sĩ quyết định chuyên môn. |
 
 ## 5. Hướng phát triển Tuần 11–15
 
@@ -107,14 +139,14 @@ Xem [sửa lượt đã xác nhận · FR50](https://github.com/tnhh175/ktpmud-p
 
 ### Backlog: việc còn mở
 
-#### Việc bắt buộc trước hạn nộp 20/12/2026
+#### Việc ở mốc nộp cũ (tham chiếu lịch sử)
 
 | Việc | Ưu tiên | Trạng thái | Bằng chứng/tiêu chí xong |
 | --- | --- | --- | --- |
 | Video demo | Bắt buộc | Đã hoàn thành | [Video demo HFCARE (4 phút 38 giây)](https://drive.google.com/file/d/16HQd8mD0SNXiXRyfc7lxzgeGhZoSUj14/view) |
 | Báo cáo phản hồi người dùng (Câu 6) | Bắt buộc | Đã có minh chứng | [Báo cáo sản phẩm, Phụ lục A](<report/B%C3%A1o%20c%C3%A1o%20s%E1%BA%A3n%20ph%E1%BA%A9m.docx>): bảng góp ý ẩn danh sau demo, theo hình thức giảng viên đã chấp nhận. |
 | Khai báo sử dụng AI | Bắt buộc | Đã hoàn thành | [AI_USAGE.md](AI_USAGE.md) có khai báo của cả ba thành viên. |
-| Hồ sơ công khai | Bắt buộc | Cần xác nhận | Kiểm tra quyền mở tài liệu, ẩn danh khảo sát, rà [SEC-01](https://github.com/tnhh175/ktpmud-project/blob/e5317721d05ea4218af24b551974e8434bafdc06/submissions/suy_tim_173820_n27/report/Bao-cao-bao-mat.md#5-phát-hiện-và-rủi-ro). Hồ sơ không còn dữ liệu cá nhân hay thông tin đăng nhập. |
+| Hồ sơ công khai | Bắt buộc | Cần xác nhận | Kiểm tra quyền mở tài liệu, ẩn danh khảo sát, rà [SEC-01](https://github.com/tnhh175/ktpmud-project/blob/e5317721d05ea4218af24b551974e8434bafdc06/submissions/suy_tim_173820_n27/report/Bao-cao-bao-mat.md#5-phát-hiện-và-rủi-ro). Tiêu chí đóng: hồ sơ công khai không chứa dữ liệu cá nhân hay thông tin đăng nhập còn hiệu lực. |
 | Đối chiếu PDF và commit chấm | Bắt buộc | Cần xác nhận | Đầu phiếu PDF trên Teams có link [PR #90](https://github.com/fossbk-spec/ktpmud-project/pull/90) và đúng mã commit dùng để chấm. Nội dung khớp bản đó, CI kiểm tra cấu trúc đạt. |
 
 #### Việc kỹ thuật còn mở
@@ -150,5 +182,5 @@ Hai chức năng [y lệnh cận lâm sàng độc lập](https://github.com/tnh
 ## 6. Nhóm & tuân thủ
 
 - Lớp 173820, nhóm N27. Các vai trò gồm Product Owner/phân tích yêu cầu, Scrum Master/backend và Frontend/QA. Xem [đóng góp và minh chứng](report/CONTRIBUTIONS.md).
-- Tệp khởi tạo chỉ có cấu hình biểu mẫu, phân quyền và tài khoản mẫu. Hồ sơ dùng khi chạy demo phải là dữ liệu mô phỏng.
+- Tệp SQL khởi tạo có cấu hình biểu mẫu, phân quyền và tài khoản mẫu; script demo bổ sung bước seed dữ liệu giả qua API. Hồ sơ dùng khi chạy demo phải là dữ liệu mô phỏng.
 - Xem [khai báo sử dụng AI](AI_USAGE.md) để biết công cụ, đầu ra, cách kiểm chứng và trách nhiệm của từng vai trò.

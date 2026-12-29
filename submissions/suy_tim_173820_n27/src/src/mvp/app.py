@@ -108,7 +108,7 @@ def create_app(
             "http://localhost:5173",
         ],
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=["Authorization", "Content-Type", "If-Match", "X-Request-Id"],
+        allow_headers=["Authorization", "Content-Type", "If-Match", "X-Request-Id", "Idempotency-Key"],
         expose_headers=["ETag"],
     )
 

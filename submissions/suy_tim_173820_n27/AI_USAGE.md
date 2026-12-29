@@ -125,6 +125,16 @@ Khi rà dữ liệu nguồn, người phụ trách đề nghị bác sĩ kiểm 
 
 Nhóm phân biệt nguồn và trạng thái câu trả lời. Giá trị 0 từ tệp đối chiếu cần được rà lại. Giá trị 0 do người dùng xác nhận được giữ nếu quy tắc của trường cho phép. “Chưa điền” và “Chưa rõ” được lưu với ý nghĩa riêng. [Ca PY14](https://github.com/tnhh175/ktpmud-project/blob/395da457b9dd649295f46c82a7f6778621cb6062/submissions/suy_tim_173820_n27/report/Test-Report-v1.md#31-danh-sách-pytest-đã-chạy) kiểm tra các trạng thái khi nhập trực tiếp. Ca này không kiểm tra nhập tệp tự động.
 
+### 3.3. Ba giới hạn của đầu ra AI và cách nhóm kiểm soát
+
+| Trường hợp | Giới hạn phát hiện khi rà | Điều chỉnh và kiểm chứng thực tế |
+| --- | --- | --- |
+| Đồng bộ Use Case (mục 2.1, đầu việc 04) | Nội dung đặc tả do AI hỗ trợ chưa tự đảm bảo thống nhất với sơ đồ và quyền nghiệp vụ mà nhóm đã chốt. | Product Owner đối chiếu bộ sơ đồ, điều chỉnh mô tả và vai trò; giữ [Use Case](docs/use-case.md), [Story/BDD](docs/user-stories.md) và [RTM](docs/RTM.md) làm căn cứ. |
+| Phụ thuộc tệp HIS (mục 3.1) | Phương án nạp tệp trước không phù hợp tình huống tệp chỉ có sau khi kết thúc lượt. AI không thể tự xác nhận trình tự nghiệp vụ thực tế. | Sau khi đối chiếu hai phương án, nhóm đặt nhập trực tiếp làm luồng chính, chuyển nhập tệp sang phạm vi mở rộng; ghi tại [SRS, mục 3.2](docs/SRS.md#32-giao-diện-dữ-liệu-và-nhập-file). |
+| Giá trị 0 và dữ liệu thiếu (mục 3.2) | Quy tắc biến mọi giá trị 0 thành dữ liệu thiếu có thể loại mất số 0 hợp lệ. AI không được tự quyết định ý nghĩa dữ liệu y khoa. | Nhóm tách nguồn dữ liệu và ba trạng thái Chưa điền/Chưa rõ/giá trị có thật. [PY14](report/Test-Report-v1.md#31-danh-sách-pytest-đã-chạy) đã đạt ngày 08/12/2026 trên `7581fef` trong phạm vi nhập trực tiếp; chưa chứng minh nhập tệp. |
+
+Ba ví dụ trên được rút ra từ nhật ký hiện có; không quy kết mọi phương án ban đầu là lỗi do AI tạo. Các bộ kiểm thử kỹ thuật không xác nhận độ chính xác y khoa và không thay thế thẩm định của chuyên gia.
+
 ## 4. Kiểm chứng và bảo vệ dữ liệu
 
 - **Phân công kiểm tra.** Thành viên phụ trách phân tích yêu cầu cung cấp tài liệu, phản biện phương án và chọn phạm vi. Codex chạy các bộ kiểm thử và tổng hợp số liệu. Nhật ký chưa ghi nhận việc từng thành viên tự chạy lại tất cả các ca.
@@ -138,3 +148,9 @@ Nhóm phân biệt nguồn và trạng thái câu trả lời. Giá trị 0 từ
 - [Phiên bản tài liệu được dùng để đối chiếu, commit 395da45](https://github.com/tnhh175/ktpmud-project/tree/395da457b9dd649295f46c82a7f6778621cb6062/submissions/suy_tim_173820_n27/)
 - [Kết quả kiểm thử ngày 08/12/2026](https://github.com/tnhh175/ktpmud-project/blob/395da457b9dd649295f46c82a7f6778621cb6062/submissions/suy_tim_173820_n27/report/evidence/ket-qua-kiem-thu-2026-12-08.json)
 - [Hướng dẫn nộp đồ án của học phần, mục 4.1](https://fossbk-spec.github.io/ktpmud-book/nop_bai)
+
+## 6. Bổ sung hồ sơ ngày 29/12/2026
+
+- Công cụ: ChatGPT/Codex, sáu luồng GPT-6.2 Astra Ultra đối chiếu báo cáo, yêu cầu của giảng viên, mã nguồn và minh chứng có sẵn; các luồng hỗ trợ sửa tài liệu, tạo file sơ đồ Draw.io, cập nhật cách chạy/test và rà bảo mật.
+- Kiểm chứng: đối chiếu trực tiếp commit, file gốc và báo cáo lịch sử; kiểm cấu trúc sơ đồ, kết quả thử local bằng dữ liệu giả, 20 ca pytest trên PostgreSQL cách ly. Xem [minh chứng ngày 29/12](report/kiem-chung-bo-sung-2026-12-29.md). Không coi tiếng máy/CI kiểm cấu trúc là bằng chứng ứng dụng hoàn thiện; không tính lại số liệu 66/67 lịch sử.
+- Giới hạn: các luồng không có Docker trên máy rà, chưa xác minh bản Teams, không thẩm định lâm sàng, không tự giải quyết dữ liệu cá nhân còn trong nhánh chính/lịch sử repo lớp. Nhóm cần đối chiếu và xác nhận những phần còn chờ trước khi chốt nộp; chưa ghi nhận người dùng/giảng viên đã duyệt bản bổ sung.
