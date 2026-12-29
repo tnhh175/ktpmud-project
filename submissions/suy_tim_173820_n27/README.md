@@ -7,7 +7,7 @@
 
 HFCARE hỗ trợ nhân viên y tế tiếp nhận và bác sĩ xử lý lượt khám cho người cao tuổi mắc suy tim. Hệ thống lưu hồ sơ, sinh hiệu và dữ liệu khám theo từng lượt. Quản trị viên quản lý tài khoản, quyền, phiên bản biểu mẫu và nhật ký. [Báo cáo nhóm](<report/B%C3%A1o%20c%C3%A1o%20s%E1%BA%A3n%20ph%E1%BA%A9m.docx>) · [Slide](<slide/Slide%20b%C3%A1o%20c%C3%A1o%20s%E1%BA%A3n%20ph%E1%BA%A9m.pptx>)
 
-- [Demo chính (Railway)](https://hfcare.up.railway.app/) từng chạy từ nhánh `demo/web`; gói demo trực tuyến hết hạn ngày **23/12/2026**. Nhóm không yêu cầu gia hạn trả phí để chấm bài; nếu link không hoạt động, dùng video demo hoặc chạy cục bộ bằng Docker theo mục 4.
+- **Demo trực tuyến cũ (Railway):** từng chạy từ nhánh `demo/web`; dịch vụ hết hạn ngày **23/12/2026** và thông tin truy cập cũ không còn hiệu lực theo xác nhận nhóm. Hiện dùng local/Docker theo mục 4; video demo là phương án dự phòng.
 - [Video demo HFCARE (4 phút 38 giây)](https://drive.google.com/file/d/16HQd8mD0SNXiXRyfc7lxzgeGhZoSUj14/view)
 
 - [Xem backlog: việc còn mở](#backlog-vi%E1%BB%87c-c%C3%B2n-m%E1%BB%9F)
@@ -35,7 +35,7 @@ Bản nộp chỉ dùng dữ liệu mô phỏng.
 
 Frontend dùng HTML, CSS và JavaScript. Backend dùng Python 3.13, FastAPI và PostgreSQL 16 trở lên. Bản nộp đồng bộ mã web với `demo/web` tại commit `78fab9f` và khởi tạo biểu mẫu `v2.1` khi cài mới. [SRS](docs/SRS.md) · [C4, ERD và luồng xử lý](docs/architecture/architecture.md) · [OpenAPI](src/api/openapi.yaml)
 
-**Bộ sơ đồ nguồn draw.io (mỗi sơ đồ một tab):** [HFCARE_N27.drawio](docs/diagrams/HFCARE_N27.drawio) · [Mở bằng diagrams.net](https://viewer.diagrams.net/?lightbox=1&nav=1&title=HFCARE_N27.drawio#Uhttps%3A%2F%2Fraw.githubusercontent.com%2Ftnhh175%2Fktpmud-project%2Frefs%2Fheads%2Fsubmit%2Fsuy_tim-173820_n27%2Fsubmissions%2Fsuy_tim_173820_n27%2Fdocs%2Fdiagrams%2FHFCARE_N27.drawio). Kiểm tra quyền mở không đăng nhập trên bản công khai trước khi xác nhận checklist.
+**Bộ sơ đồ nguồn draw.io (mỗi sơ đồ một tab):** [HFCARE_N27.drawio](docs/diagrams/HFCARE_N27.drawio) · [Mở bằng diagrams.net](https://viewer.diagrams.net/?lightbox=1&nav=1&title=HFCARE_N27.drawio#Uhttps%3A%2F%2Fraw.githubusercontent.com%2Ftnhh175%2Fktpmud-project%2Frefs%2Fheads%2Fsubmit%2Fsuy_tim-173820_n27%2Fsubmissions%2Fsuy_tim_173820_n27%2Fdocs%2Fdiagrams%2FHFCARE_N27.drawio). Đã kiểm tra quyền mở không đăng nhập ngày 29/12/2026; tệp gồm 29 tab đánh số và đặt tên.
 
 ## 4. Cài đặt & cách sử dụng
 
@@ -57,7 +57,7 @@ Windows có thể dùng `py -3 scripts/run_demo_docker.py`. Cần cổng 8000 ch
 
 Lần đầu chạy demo mới, script chờ health và seed hồ sơ/lượt giả qua API, tên mẫu **SYNTHETIC HFCARE N27 DEMO**. Không ghi đè tiến trình khi chạy lại. Mật khẩu và khóa HMAC sinh riêng được giữ trong cấu hình local; không tự reset tài khoản/DB nếu thông tin đã đổi. Đã xác minh luồng bootstrap qua API trên môi trường local cách ly ngày 29/12; wrapper Docker chưa chạy trên máy này.
 
-Dừng demo từ cùng thư mục checkout đã chạy, giữ nguyên dữ liệu local: `python scripts/run_demo_docker.py --stop`. Tài khoản Railway dùng thông tin truy cập ở hồ sơ nộp riêng; thông tin đó không cần để chạy bản local. Không xóa tệp cấu hình riêng nếu muốn mở lại CSDL đã tạo.
+Dừng demo từ cùng thư mục checkout đã chạy, giữ nguyên dữ liệu local: `python scripts/run_demo_docker.py --stop`. Không dùng lại mật khẩu Railway cũ; ba tên đăng nhập demo giữ nguyên. Mật khẩu local được sinh ngẫu nhiên riêng lần bootstrap đầu tiên, lưu cùng cấu hình local và hiển thị tại terminal sau khi bootstrap thành công. Không xóa tệp cấu hình riêng nếu muốn mở lại CSDL đã tạo.
 
 > **Xác minh bổ sung 24/12/2026 (Windows, Docker Desktop, Compose v5.5.1):** Nhóm checkout đúng mã [`5b04f1b`](https://github.com/tnhh175/ktpmud-project/commit/5b04f1b2c720c06d1599cd814fe501f90edd222f) và chạy `py -3 scripts/run_demo_docker.py` từ `src/`. Log thực tế: build `18/18 FINISHED`, image `Built`, volume và network `Created`, container PostgreSQL `Healthy`, container web `Started`. Kiểm tra `(Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8000).StatusCode` trả **200**. Nhóm xác nhận thử web thành công. Đây là kiểm tra cài đặt/khởi động và truy cập local; không thay thế bộ ca kiểm thử nghiệp vụ, không khẳng định mọi kịch bản Docker E2E đã đạt. Không công khai log thô vì chứa mật khẩu demo sinh tự động. Mốc chấm [`531cd38`](https://github.com/tnhh175/ktpmud-project/commit/531cd38e5ddc5af2c5cb2bbf960e68e8f8b43ee0) và mốc bổ sung phản biện [`90104ce`](https://github.com/tnhh175/ktpmud-project/commit/90104ceebb50b2864fc08939fe9a8fb2f0cf2352) giữ riêng, không thay bởi mốc chạy Docker.
 
@@ -90,6 +90,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Không nạp được database/init.sql.' }
 $env:MVP_SEED_DOCTOR_PASSWORD = Read-Host 'Mật khẩu mẫu cho doctor_demo' -MaskInput
 $env:MVP_SEED_ADMIN_PASSWORD = Read-Host 'Mật khẩu mẫu cho admin_demo' -MaskInput
 $env:MVP_CREDENTIAL_KEY = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+if (-not $env:HF_AI_HMAC_SECRET) { $env:HF_AI_HMAC_SECRET = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)) }
+$env:HF_AI_KEY_VERSION = 'n27-local-manual-v1'
 & $python scripts/run_mvp.py
 ```
 
@@ -99,7 +101,7 @@ Mở `http://127.0.0.1:8000`. Hai tài khoản mẫu nhận mật khẩu ở l�
 2. Bác sĩ nhận lượt, xem lại dữ liệu, bổ sung trường còn thiếu và xác nhận.
 3. Quản trị viên mở **Biểu mẫu & Phiên bản**, tạo bản nháp từ `v2.1` và thử sửa hai số phiên bản. Bản nháp giữ cấu trúc dữ liệu của bản gốc.
 
-Với Docker Compose, đặt `N27_DB_PASSWORD` bằng chuỗi hex. Đặt `N27_AUTH_SECRET` và `N27_CREDENTIAL_KEY` tối thiểu 32 ký tự, cùng mật khẩu cho `N27_DOCTOR_PASSWORD` và `N27_ADMIN_PASSWORD`. Cấp thêm `N27_HMAC_SECRET` sinh ngẫu nhiên tối thiểu 32 ký tự và giữ nguyên giữa các lần chạy. Chạy `docker compose up --build` từ thư mục ứng dụng. PostgreSQL nạp `init.sql` khi khởi tạo volume lần đầu.
+Với Docker Compose, đặt `N27_DB_PASSWORD` bằng chuỗi hex. Đặt `N27_AUTH_SECRET` và `N27_CREDENTIAL_KEY` tối thiểu 32 ký tự, cùng mật khẩu cho `N27_DOCTOR_PASSWORD` và `N27_ADMIN_PASSWORD`. Cấp thêm `N27_HMAC_SECRET` sinh ngẫu nhiên tối thiểu 32 ký tự và giữ nguyên giữa các lần chạy. Chạy `docker compose up --build` từ thư mục ứng dụng. PostgreSQL nạp `init.sql` khi khởi tạo volume lần đầu. Cách Compose thủ công không tự seed nhân viên y tế và ca giả; dùng wrapper mục 4.1 để tạo demo đầy đủ.
 
 Chạy kiểm thử nhanh từ thư mục ứng dụng.
 
@@ -115,7 +117,7 @@ node --check web/static-runtime.js
 
 | Vấn đề | Ảnh hưởng và xử lý |
 | --- | --- |
-| Railway hết hạn | Ưu tiên chạy local/Docker; video là phương án dự phòng, không thay đăng nhập/chạy thực tế. |
+| Railway đã đóng | Dịch vụ và thông tin truy cập cũ không còn hiệu lực theo xác nhận nhóm. Chạy local/Docker với mật khẩu mới sinh; video là phương án dự phòng. |
 | INT01 (08/12) | Preflight khác origin/cổng từ frontend tới API không chấp nhận Idempotency-Key. Dùng web do FastAPI phục vụ cùng origin (`127.0.0.1:8000`) cho demo; không mở CORS tùy tiện. Bản bổ sung cho phép đúng header Idempotency-Key theo hợp đồng; ca hồi quy origin hợp lệ/không hợp lệ đã đạt khi chạy local 29/12, chưa xác minh trên Docker/hosted. |
 | DOC-01 (08/12) | Xuất dữ liệu cần `HF_AI_HMAC_SECRET` và `HF_AI_KEY_VERSION`. Wrapper Docker mới cấp khóa ngẫu nhiên riêng cho demo. Lệnh thủ công cần HF_AI_HMAC_SECRET và HF_AI_KEY_VERSION; không dùng khóa thật/commit khóa. Chưa xác minh wrapper Docker. |
 | Khoảng trống kiểm thử | Chưa có đủ minh chứng cho hai bác sĩ nhận đồng thời, toàn bộ UI, khôi phục CSDL và toàn luồng M1–M4 qua HTTP. Demo từng vai trò, tránh dùng dữ liệu thật, không tuyên bố nghiệm thu toàn bộ. |
