@@ -1376,7 +1376,7 @@ paths:
       tags:
       - AdminUsers
       operationId: createUser
-      summary: M6 — Tạo mới tài khoản Bác sĩ hoặc Quản trị viên
+      summary: M6 — Quản trị viên tạo tài khoản người dùng
       description: 'Chỉ dành cho vai trò `admin` (`doctor` nhận `403`).
 
         Thực hiện sau bước `previewUserPermissions`. Tạo tài khoản với `username` duy nhất, sinh mã thiết
